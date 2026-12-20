@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CapabilityGate } from "@/components/ui/CapabilityGate";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
@@ -8,15 +9,30 @@ import { useAuth } from "@/lib/auth-context";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { useTheme } from "@/lib/theme/theme-context";
 
+const NETWORK_SETUP_ROLES = new Set(["owner", "admin"]);
+
 export default function SettingsPage() {
   const { workspace, user } = useAuth();
   const t = useT();
   const { locale } = useLocale();
   const { theme } = useTheme();
+  const canNetworks = NETWORK_SETUP_ROLES.has((workspace?.role ?? "").toLowerCase());
 
   return (
     <>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
+
+      {canNetworks && (
+        <Card as="section" className="mb-4 flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-base font-semibold">{t("settings.networksTitle")}</h2>
+            <p className="mt-1 text-sm text-muted">{t("settings.networksHelp")}</p>
+          </div>
+          <Link href="/settings/networks" className="vl-btn-primary shrink-0 !py-1.5 !text-xs">
+            {t("settings.networksLink")}
+          </Link>
+        </Card>
+      )}
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Card as="section" className="p-5">

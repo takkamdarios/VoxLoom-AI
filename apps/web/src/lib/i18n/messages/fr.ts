@@ -383,6 +383,19 @@ export const fr: MessageTree = {
     themeHelp: "Choisissez Sombre, Blanc ou Or. La préférence est enregistrée dans ce navigateur.",
     membersTitle: "Gestion des membres et rôles",
     membersDesc: "Les invitations de membres et les changements de rôle ne sont pas encore activés pour cet espace.",
+    networksTitle: "Apps des réseaux sociaux",
+    networksHelp:
+      "Activez chaque réseau séparément pour ce VoxLoom (TikTok, Instagram, Facebook, YouTube). Même modèle que Postiz en self-host : vous enregistrez les apps de la société une fois ; les créateurs cliquent seulement sur Connecter.",
+    networksCreatorNote:
+      "Les influenceurs ne voient jamais ces champs. Quand un réseau est Prêt, ouvrez Connexions et utilisez Connecter pour ce réseau uniquement.",
+    networksDenied: "Seuls les propriétaires et admins peuvent activer les apps plateforme.",
+    networksReady: "Prêt",
+    networksNeedsSetup: "À configurer",
+    networksRedirect: "URI de redirection (à coller exactement dans la console développeur)",
+    networksSave: "Enregistrer et débloquer Connecter",
+    networksUnlocked: "{provider} débloqué. Ouvrez Connexions et cliquez sur Connecter.",
+    networksGoConnect: "Ouvrir Connexions",
+    networksLink: "Activer les apps des réseaux sociaux",
   },
   brand: {
     title: "Marque",
@@ -429,7 +442,8 @@ export const fr: MessageTree = {
     platformNotReady:
       "Indisponible",
     platformNotReadyDetail:
-      "{provider} n’est pas encore disponible à la connexion sur ce VoxLoom. Chaque réseau a son propre bouton Connecter — aucun secret développeur à saisir ici.",
+      "{provider} n’est pas encore activé sur ce VoxLoom. Activez-le dans Paramètres → Apps des réseaux sociaux (propriétaires), puis cliquez sur Connecter ici.",
+    platformSetupLink: "Activer dans Paramètres",
     configure: "Ajouter une clé",
     configureTitle: "Ajouter une clé {provider}",
     configureHelp:

@@ -171,6 +171,8 @@ export interface Connection {
   credential_fields?: CredentialField[];
   /** Owner/admin Platform apps fields (names only). Influencer UI ignores these. */
   platform_oauth_fields?: CredentialField[];
+  /** Redirect URI to register on the provider developer console for this install. */
+  oauth_redirect_uri?: string | null;
   profile_url?: string | null;
   granted_scopes?: string[];
   /** Optional free-form provider metadata; only used for allowlisted external profile links. */

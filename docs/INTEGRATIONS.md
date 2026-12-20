@@ -49,8 +49,12 @@ No Client Key / App Secret in the product UI.
 1. Click **Add key**, paste the key (encrypted per workspace).  
 2. Connect verifies it.
 
-**For the person deploying VoxLoom (outside the creator UI):**  
-Register official Login Kit / Meta / Google apps once and put `TIKTOK_*`, `INSTAGRAM_*` / `META_*`, `GOOGLE_*` in `services/api/.env` (or a secret store). After that, every creator only uses per-network Connect.
+**For the person deploying VoxLoom (owners/admins):**  
+Same model as Postiz self-host / opposite of Buffer SaaS: register official Login Kit / Meta / Google apps once, then either:
+1. Paste each network’s app credentials under **Settings → Social network apps** (encrypted per workspace), or  
+2. Put `TIKTOK_*`, `INSTAGRAM_*` / `META_*`, `GOOGLE_*` in `services/api/.env`.
+
+Use the redirect URI shown on that Settings page (from `PUBLIC_API_URL`). After a network shows Ready, creators open **Connections** and click **Connect** for that network only.
 
 **Test connection** runs a measured health ping when a real connection exists.
 

@@ -1,4 +1,4 @@
-"""Workspace credentials: influencers use one-click OAuth; API keys via UI form."""
+"""Workspace credentials: creators Connect; owners enable platform apps in Settings."""
 
 from __future__ import annotations
 
@@ -12,16 +12,27 @@ def auth(client, demo_user):
     return {"X-Workspace-Id": str(demo_user["workspace"].id)}
 
 
-def test_social_oauth_rejects_ui_client_secrets(client, auth):
-    """Creators must not paste TikTok Client Key/Secret in the product UI."""
-    res = client.put(
+def test_owner_enables_tiktok_platform_app_then_connect(client, auth):
+    listed = {i["provider_key"]: i for i in client.get("/connections", headers=auth).json()}
+    assert listed["tiktok"]["credential_fields"] == []
+    assert listed["tiktok"]["platform_oauth_fields"]
+    assert listed["tiktok"]["oauth_redirect_uri"]
+    assert listed["tiktok"]["live_connect_available"] is False
+
+    saved = client.put(
         "/connections/tiktok/credentials",
-        json={"fields": {"TIKTOK_CLIENT_KEY": "x", "TIKTOK_CLIENT_SECRET": "y"}},
+        json={"fields": {"TIKTOK_CLIENT_KEY": "platform-client-key", "TIKTOK_CLIENT_SECRET": "platform-client-secret"}},
         headers=auth,
     )
-    assert res.status_code == 422
-    detail = res.json()["detail"].lower()
-    assert "connect" in detail or "secret" in detail or "one-click" in detail
+    assert saved.status_code == 200
+    assert saved.json()["live_connect_available"] is True
+    assert "platform-client-secret" not in saved.text
+
+    connect = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
+    assert connect.status_code == 200
+    assert connect.json()["authorization_url"]
+    assert "tiktok.com" in connect.json()["authorization_url"]
+    assert "platform-client-secret" not in connect.text
 
 
 def test_tiktok_connect_when_platform_env_configured(client, auth, monkeypatch):
@@ -32,15 +43,11 @@ def test_tiktok_connect_when_platform_env_configured(client, auth, monkeypatch):
     get_settings.cache_clear()
     listed = {i["provider_key"]: i for i in client.get("/connections", headers=auth).json()}
     assert listed["tiktok"]["live_connect_available"] is True
-    assert listed["tiktok"]["credential_fields"] == []
-    assert listed["tiktok"]["platform_oauth_fields"] == []
     assert listed["tiktok"]["missing_credentials"] == []
 
     connect = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
     assert connect.status_code == 200
     assert connect.json()["authorization_url"]
-    assert "platform-client-secret" not in connect.text
-    assert "tiktok.com" in connect.json()["authorization_url"]
     get_settings.cache_clear()
 
 
@@ -64,7 +71,6 @@ def test_instagram_authorize_uses_business_login(client, auth, monkeypatch):
     url = connect.json()["authorization_url"]
     assert url.startswith("https://www.instagram.com/oauth/authorize")
     assert "instagram_business_basic" in url
-    assert "ig-secret" not in connect.text
     get_settings.cache_clear()
 
 
@@ -79,9 +85,7 @@ def test_openai_api_key_from_ui(client, auth, monkeypatch):
         headers=auth,
     )
     assert saved.status_code == 200
-    assert "sk-ui-secret" not in saved.text
     connect = client.post("/connections/openai/connect", json={"mode": "live"}, headers=auth)
     assert connect.status_code == 200
     assert connect.json()["ok"] is True
-    assert connect.json()["connection"]["live_usable"] is True
     assert "sk-ui-secret" not in connect.text

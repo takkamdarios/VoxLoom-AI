@@ -380,6 +380,19 @@ export const en = {
     themeHelp: "Choose Dark, White, or Gold. Preference is saved in this browser.",
     membersTitle: "Member management & roles",
     membersDesc: "Member invitations and role changes aren't enabled for this workspace yet.",
+    networksTitle: "Social network apps",
+    networksHelp:
+      "Enable each network separately for this VoxLoom (TikTok, Instagram, Facebook, YouTube). Same model as self-hosted tools like Postiz: you register the company apps once; creators only click Connect.",
+    networksCreatorNote:
+      "Influencers never see these fields. After a network shows Ready, open Connections and use Connect for that network only.",
+    networksDenied: "Only workspace owners and admins can enable platform apps.",
+    networksReady: "Ready",
+    networksNeedsSetup: "Needs setup",
+    networksRedirect: "Redirect URI (paste exactly in the developer console)",
+    networksSave: "Save & unlock Connect",
+    networksUnlocked: "{provider} unlocked. Open Connections and click Connect.",
+    networksGoConnect: "Open Connections",
+    networksLink: "Enable social network apps",
   },
   brand: {
     title: "Brand",
@@ -426,7 +439,8 @@ export const en = {
     platformNotReady:
       "Unavailable",
     platformNotReadyDetail:
-      "{provider} isn’t available to connect on this VoxLoom yet. Each network uses its own Connect button — no developer secrets to enter here.",
+      "{provider} isn’t enabled on this VoxLoom yet. Enable it under Settings → Social network apps (owners), then click Connect here.",
+    platformSetupLink: "Enable in Settings",
     configure: "Add key",
     configureTitle: "Add {provider} key",
     configureHelp:

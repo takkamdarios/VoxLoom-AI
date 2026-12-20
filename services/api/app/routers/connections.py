@@ -100,6 +100,8 @@ class ConnectionOut(BaseModel):
     credential_fields: list[dict[str, Any]] = []
     # Owner/admin Platform apps setup fields (names only). Influencer UI ignores these.
     platform_oauth_fields: list[dict[str, Any]] = []
+    # Exact redirect URI to register on TikTok/Meta/Google for this install.
+    oauth_redirect_uri: str | None = None
     profile_url: str | None = None
     granted_scopes: list[str] = []
     metadata: dict[str, Any] = {}
@@ -153,8 +155,10 @@ def _setup_flags(db: Session, workspace_id: uuid.UUID, provider_key: str) -> tup
 def _to_out(db: Session, workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> ConnectionOut:
     missing, adapter_ready, configured, connectable = _setup_flags(db, workspace_id, spec.key)
     fields = provider_creds.field_schema(spec.key)
-    # Never expose Client Key field schemas on social cards (install-level only).
+    platform_fields = provider_creds.platform_oauth_schema(spec.key)
+    # Creators never see env var names on social cards; Settings → Networks uses platform_oauth_fields.
     public_missing = [] if spec.key in provider_creds.OAUTH_PLATFORM_PROVIDERS else missing
+    redirect = _oauth_redirect_uri(spec.key) if spec.key in OAUTH_PROVIDERS else None
     if row is None:
         return ConnectionOut(
             id=None, workspace_id=workspace_id, provider_key=spec.key, group=spec.group, name=spec.name,
@@ -163,8 +167,8 @@ def _to_out(db: Session, workspace_id: uuid.UUID, spec, row: ConnectionAccount |
             expires_at=None, is_mock=False, mode=None, live_usable=False, qa_run_id=None,
             has_token_ref=False, missing_credentials=public_missing, live_adapter_ready=adapter_ready,
             live_connect_available=connectable, credentials_configured=configured,
-            credential_fields=fields, platform_oauth_fields=[],
-            profile_url=None, granted_scopes=[], metadata={},
+            credential_fields=fields, platform_oauth_fields=platform_fields,
+            oauth_redirect_uri=redirect, profile_url=None, granted_scopes=[], metadata={},
             created_at=None, updated_at=None,
         )
     meta = dict(row.metadata_json or {})
@@ -181,8 +185,8 @@ def _to_out(db: Session, workspace_id: uuid.UUID, spec, row: ConnectionAccount |
         last_health_ping_ms=row.last_health_ping_ms, last_health_checked_at=_utc(row.last_health_checked_at),
         last_health_category=row.last_health_category,
         missing_credentials=public_missing, live_adapter_ready=adapter_ready, live_connect_available=connectable,
-        credentials_configured=configured, credential_fields=fields, platform_oauth_fields=[],
-        profile_url=row.profile_url or meta.get("profile_url"),
+        credentials_configured=configured, credential_fields=fields, platform_oauth_fields=platform_fields,
+        oauth_redirect_uri=redirect, profile_url=row.profile_url or meta.get("profile_url"),
         granted_scopes=list(row.granted_scopes or meta.get("granted_scopes") or []),
         metadata=meta,
         created_at=_utc(row.created_at), updated_at=_utc(row.updated_at),
@@ -350,6 +354,9 @@ def list_connections(db: Session = Depends(get_db), ctx=Depends(workspace_from_h
     return out
 
 
+PLATFORM_SETUP_ROLES = {Role.owner, Role.admin}
+
+
 @router.put("/{provider_key}/credentials", response_model=ProviderCredentialsOut)
 def put_provider_credentials(
     provider_key: str,
@@ -357,29 +364,36 @@ def put_provider_credentials(
     db: Session = Depends(get_db),
     ctx=Depends(workspace_from_header),
 ) -> ProviderCredentialsOut:
-    """Save BYOK API credentials from the Connections UI (encrypted). Values are never returned.
+    """Save credentials (encrypted). Values are never returned.
 
-    Social OAuth (TikTok/IG/FB/YouTube): creators only click Connect — platform app secrets are
-    install-level (env), never collected in the product UI.
+    - Creators on Connections: BYOK API keys only (OpenAI, …).
+    - Owners/admins in Settings → Networks: VoxLoom platform OAuth apps once per network
+      (same pattern as Postiz self-host). Creators still only click Connect.
     """
     workspace, membership = ctx
-    assert_role(membership, MUTATE_ROLES)
     if provider_key not in PROVIDER_INDEX:
         raise HTTPException(status_code=404, detail=f"Unknown provider '{provider_key}'")
     if provider_key == "in_app":
         raise HTTPException(status_code=422, detail="In-app does not require credentials")
-    if provider_key in provider_creds.OAUTH_PLATFORM_PROVIDERS:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"{PROVIDER_INDEX[provider_key].name} uses one-click Connect per account. "
-                "No Client Key or Secret is entered in the app."
-            ),
-        )
-    if not provider_creds.PROVIDER_FIELDS.get(provider_key):
-        raise HTTPException(status_code=422, detail="This provider does not accept UI credentials")
+
+    is_platform = provider_key in provider_creds.OAUTH_PLATFORM_PROVIDERS
+    if is_platform:
+        assert_role(membership, PLATFORM_SETUP_ROLES)
+        if not provider_creds.PLATFORM_OAUTH_FIELDS.get(provider_key):
+            raise HTTPException(status_code=422, detail="This provider does not accept platform OAuth credentials")
+    else:
+        assert_role(membership, MUTATE_ROLES)
+        if not provider_creds.PROVIDER_FIELDS.get(provider_key):
+            raise HTTPException(status_code=422, detail="This provider does not accept UI credentials")
+
     try:
-        provider_creds.save_credentials(db, workspace.id, provider_key, body.fields or {})
+        provider_creds.save_credentials(
+            db,
+            workspace.id,
+            provider_key,
+            body.fields or {},
+            allow_platform_oauth=is_platform,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
@@ -392,7 +406,7 @@ def put_provider_credentials(
         missing_credentials=missing,
         live_connect_available=live_adapter_available(provider_key) and not missing,
         message=(
-            f"{PROVIDER_INDEX[provider_key].name} credentials saved. You can Connect now."
+            f"{PROVIDER_INDEX[provider_key].name} ready — creators can Connect now."
             if not missing
             else f"Saved, but still missing: {', '.join(missing)}"
         ),

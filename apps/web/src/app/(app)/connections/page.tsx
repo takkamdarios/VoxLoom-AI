@@ -11,6 +11,7 @@ import { ConnectingBeacon } from "@/components/connections/ConnectingBeacon";
 import { ProviderBrandIcon } from "@/components/connections/ProviderBrandIcon";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Badge, Card, ErrorState, PageHeader } from "@/components/ui/primitives";
+import { useAuth } from "@/lib/auth-context";
 import { ApiError, api } from "@/lib/api";
 import {
   hasConnectionRecord,
@@ -69,6 +70,19 @@ function blockedMessage(t: Translate, provider: string, err: ApiError, providerK
   return err.message || t("connections.requestFailed");
 }
 
+function noticeToneFor(err: ApiError, providerKey: string): Notice["tone"] {
+  if (
+    err.status === 503 &&
+    isOAuthOneClick(providerKey) &&
+    typeof err.detail === "object" &&
+    err.detail &&
+    (err.detail as { code?: string }).code === "BLOCKED_EXTERNAL"
+  ) {
+    return "warn";
+  }
+  return "error";
+}
+
 function healthCategoryLabel(t: Translate, category: string): string {
   const key = `connections.health.${category}`;
   const label = t(key);
@@ -87,6 +101,7 @@ export default function ConnectionsPage() {
 function ConnectionsPanel() {
   const t = useT();
   const { locale } = useLocale();
+  const { workspace } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
@@ -95,6 +110,7 @@ function ConnectionsPanel() {
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
   const [health, setHealth] = useState<Record<string, Health>>({});
+  const canSetupNetworks = ["owner", "admin"].includes((workspace?.role ?? "").toLowerCase());
 
   const dateFmt = useMemo(
     () => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }),
@@ -174,7 +190,8 @@ function ConnectionsPanel() {
           err instanceof ApiError
             ? blockedMessage(t, provider.name, err, provider.provider_key)
             : t("connections.requestFailed");
-        setNotices((n) => ({ ...n, [key]: { tone: "error", text } }));
+        const tone = err instanceof ApiError ? noticeToneFor(err, provider.provider_key) : "error";
+        setNotices((n) => ({ ...n, [key]: { tone, text } }));
       } finally {
         setBusy(null);
       }
@@ -228,6 +245,7 @@ function ConnectionsPanel() {
                     busy={busy}
                     notice={notices[c.id ?? `catalog:${c.provider_key}`]}
                     health={health[c.id ?? `catalog:${c.provider_key}`]}
+                    canSetupNetworks={canSetupNetworks}
                     onAction={run}
                     onAfter={reload}
                   />
@@ -248,6 +266,7 @@ function ConnectionCard({
   busy,
   notice,
   health,
+  canSetupNetworks,
   onAction,
   onAfter,
 }: {
@@ -257,6 +276,7 @@ function ConnectionCard({
   busy: string | null;
   notice?: Notice;
   health?: Health;
+  canSetupNetworks: boolean;
   onAction: (provider: Connection, action: string, fn: () => Promise<ConnectionAction>) => Promise<void>;
   onAfter: () => void | Promise<unknown>;
 }) {
@@ -282,8 +302,9 @@ function ConnectionCard({
   const credFields = credentialFieldsFor(conn);
   const oauthOneClick = isOAuthOneClick(key);
   const needsConfigure = canConnect && !conn.live_connect_available && credFields.length > 0 && !oauthOneClick;
-  // Each social network has its own Connect — no shared secret form.
-  const showSocialConnect = canConnect && oauthOneClick;
+  // Each social network has its own Connect — only when the install app is ready.
+  const showSocialConnect = canConnect && oauthOneClick && conn.live_connect_available;
+  const socialNeedsInstall = canConnect && oauthOneClick && !conn.live_connect_available;
   const showLiveConnect = canConnect && conn.live_connect_available && !oauthOneClick;
 
   const ping = health ?? (conn.last_health_ping_ms != null || conn.last_health_category
@@ -458,7 +479,7 @@ function ConnectionCard({
               {mine("disconnect") ? t("connections.working") : t("connections.removeLegacyMock")}
             </button>
           )}
-          {(showSocialConnect || (canConnect && conn.live_connect_available)) && (
+          {(showSocialConnect || (canConnect && conn.live_connect_available && !oauthOneClick)) && (
             <button
               type="button"
               className="vl-btn-primary !py-1.5 !text-xs"
@@ -471,6 +492,18 @@ function ConnectionCard({
                   ? t("connections.reconnect")
                   : t("connections.connect")}
             </button>
+          )}
+          {socialNeedsInstall && (
+            <div className="w-full space-y-2">
+              <p className="text-xs text-muted" role="status">
+                {t("connections.platformNotReadyDetail", { provider: conn.name })}
+              </p>
+              {canSetupNetworks && (
+                <Link href="/settings/networks" className="vl-btn-ghost !py-1.5 !text-xs">
+                  {t("connections.platformSetupLink")}
+                </Link>
+              )}
+            </div>
           )}
           {needsConfigure && (
             <button
