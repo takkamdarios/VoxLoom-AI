@@ -8,7 +8,7 @@
 
 This remediation slice closed the highest-impact **AUD-01…AUD-10 / AUD-14** release blockers that were still open on the audited tree, added mandatory **PasswordField** reveal UX, replaced several CapabilityGate-only pages with honest empty workflow shells, wired overview filters into the API, and proved In-app live Connect end-to-end.
 
-**Full production release is not claimed.** Social OAuth adapters, Atlas/Judge graph execution, FFmpeg Studio, durable scheduler, and Playwright CI remain open or externally blocked. See gates below.
+**Full production release is not claimed.** TikTok Login Kit OAuth and OpenAI live Connect are implemented (need real credentials to verify end-to-end). Meta/YouTube adapters, Atlas/Judge graph execution, FFmpeg Studio, durable scheduler, and Playwright CI remain open or externally blocked. See gates below.
 
 ## Implemented in this slice
 
@@ -72,7 +72,9 @@ pnpm exec vitest run
 ### Browser smoke (manual / agent)
 
 - Login `owner@example.com` → Overview shows **In-app = Verified (write)** after live Connect  
-- Connections → TikTok Connect → honest FR/EN block listing missing `TIKTOK_*` credentials  
+- Connections → TikTok Connect → honest FR/EN block listing missing `TIKTOK_*` credentials; with keys → OAuth redirect  
+- Connections → OpenAI Connect → verifies `OPENAI_API_KEY` when set  
+ 
 - No mock Connect button in product UI  
 
 ## Isolated QA seed / cleanup
@@ -120,7 +122,8 @@ Preserve: 35 agents, migrations, owner accounts, non-QA workspaces.
 
 1. Brand CAS + read cursors + alert unique constraints (AUD-11/12/14/16)  
 2. Atlas/Sentinel/Judge deterministic graph + agent contract suite  
-3. First social read adapter (TikTok) behind real OAuth when credentials exist  
+3. ~~First social read adapter (TikTok) behind real OAuth when credentials exist~~ (code complete; sandbox proof still needed)  
+ 
 4. Studio FFmpeg worker + calendar outbox  
 5. Playwright matrix + Postgres CI  
 

@@ -24,6 +24,7 @@ from app.agents.registry import AGENTS
 from app.db import Base, get_db
 from app.main import app
 from app.models.agent import AgentDefinition
+from app.models.oauth import ConnectionSecret, OAuthState  # noqa: F401 — register metadata
 from app.models.user import Membership, Role, User, Workspace
 from app.security import hash_password
 

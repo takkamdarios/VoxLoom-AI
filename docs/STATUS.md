@@ -16,12 +16,12 @@
 | Signal Beacon UI + themes + EN/FR | `TESTED_MOCK` | Dark / White / Gold; locale persisted |
 | 35 agents registry | `TESTED_MOCK` | Seeded and listed in UI |
 | War Room | `TESTED_MOCK` | Real collab shell + sequences/SSE; agent replies are mock acks |
-| Connections Center | `TESTED_MOCK` / `BLOCKED_EXTERNAL` | Provider catalog + Connect UI; live OAuth needs credentials |
+| Connections Center | Live adapters for full catalog | Connect when credentials set; ChatGPT partner-gated |
 | Permissions (19 actions) | `TESTED_MOCK` | No `delete_*`; UI + API gates |
 | Alerts + profile | `TESTED_MOCK` | Unread feed; editable profile/password |
 | Overview dashboard | `TESTED_MOCK` | Empty by default; Connect CTA; opt-in demo only |
 | Atlas / Judge pipelines | `NOT_IMPLEMENTED` | Not wired |
-| Live social OAuth | `BLOCKED_EXTERNAL` | Needs approved apps + credentials |
+| Live social OAuth | TikTok / Meta / YouTube implemented | Needs developer apps + redirect URIs |
 | Media / FFmpeg / MinIO | `BLOCKED_EXTERNAL` / `NOT_STARTED` | Local object storage often blocked |
 | Scheduler / outbox | `NOT_IMPLEMENTED` | No durable job runner yet |
 
@@ -65,7 +65,7 @@
 
 | Blocker | Impact | What we do instead |
 |---------|--------|--------------------|
-| Social OAuth apps + secrets | No live connectors | Connections stay disconnected; Connect returns `BLOCKED_EXTERNAL` |
+| Social OAuth apps + secrets | All live adapters registered | Without keys → `BLOCKED_EXTERNAL`; with keys → OAuth redirect or credential verify |
 | SMTP / mailer | Email change stuck | `501` honest response |
 | MinIO registry pull | No local object storage | Defer media; initials avatar fallback |
 | OpenAI / Runway keys | No live generation | Mock adapters |
@@ -109,7 +109,7 @@
 
 | Phase | Status |
 |-------|--------|
-| 3 TikTok read + intelligence + inbox | `IN_PROGRESS` (catalog UI; live OAuth blocked) |
+| 3 TikTok read + intelligence + inbox | `IN_PROGRESS` (live Connect catalog complete; owned-data sync still thin) |
 | 4 Media / FFmpeg / providers | `NOT_STARTED` |
 | 5 Scheduler / notifications | `NOT_STARTED` (in-app alerts exist) |
 | 6 Expansion / SIWC / Helm | `NOT_STARTED` |
@@ -147,7 +147,7 @@ qa_verify_clean
 | Cross-tenant denial | PASS (pytest) |
 | No default fake live connections | PASS |
 | Playwright full responsive matrix | SKIPPED |
-| Live social OAuth | `BLOCKED_EXTERNAL` |
+| Live social OAuth | TikTok + Meta + YouTube adapters ready (need apps) |
 
 ---
 

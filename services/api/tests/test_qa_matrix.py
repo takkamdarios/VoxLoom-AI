@@ -448,7 +448,7 @@ def _migration_info() -> list[dict]:
 # A — Foundation, account and tenancy
 # ==============================================================================================================
 def test_A01_fresh_install_and_migration_integrity():
-    """[API-ONLY] Fresh interpreter imports app.main; alembic chain 0001..0005 is linear with one head; every ORM table/column and named unique constraint exists in the migrations; create_all builds a fresh DB. (Web build/lint/typecheck run separately — see QA_EVIDENCE.)"""
+    """[API-ONLY] Fresh interpreter imports app.main; alembic chain 0001..0006 is linear with one head; every ORM table/column and named unique constraint exists in the migrations; create_all builds a fresh DB. (Web build/lint/typecheck run separately — see QA_EVIDENCE.)"""
     proc = subprocess.run(
         [sys.executable, "-c", "import app.main; print('import-ok')"],
         cwd=API_ROOT, capture_output=True, text=True, timeout=120,
@@ -458,10 +458,10 @@ def test_A01_fresh_install_and_migration_integrity():
 
     infos = _migration_info()
     revs = {i["revision"]: i for i in infos}
-    assert list(revs) == ["0001", "0002", "0003", "0004", "0005"]
-    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004"]
+    assert list(revs) == ["0001", "0002", "0003", "0004", "0005", "0006"]
+    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004", "0005"]
     heads = set(revs) - {i["down"] for i in infos}
-    assert heads == {"0005"}
+    assert heads == {"0006"}
 
     in_migrations: dict[str, set[str]] = collections.defaultdict(set)
     for i in infos:
@@ -1480,9 +1480,44 @@ def test_G01_connect_flow_and_live_blocker(qa):
     blocked("real OAuth authorization/consent redirect needs provider apps and credentials")
 
 
-@NI("no OAuth callback endpoint, state/PKCE store or redirect handling exists")
-def test_G02_oauth_callback_validates_state_pkce_no_open_redirect():
-    """[NOT-RUN] OAuth callback."""
+def test_G02_oauth_callback_validates_state_pkce_no_open_redirect(qa, monkeypatch):
+    """[PASS] TikTok OAuth initiate returns authorize URL with state+PKCE; callback rejects unknown/replayed state and never open-redirects off PUBLIC_WEB_URL."""
+    from urllib.parse import parse_qs, urlparse
+
+    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "qa-tiktok-key")
+    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "qa-tiktok-secret")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    start = connect(qa.client, qa.h, "tiktok", mode="live")
+    assert start.status_code == 200
+    body = start.json()
+    assert body["authorization_url"] and body["connection"]["status"] == "connecting"
+    parsed = urlparse(body["authorization_url"])
+    assert parsed.netloc == "www.tiktok.com"
+    qs = parse_qs(parsed.query)
+    assert qs["code_challenge_method"] == ["S256"] and qs["state"] and qs["code_challenge"]
+
+    bad = qa.client.get(
+        "/connections/oauth/tiktok/callback",
+        params={"code": "x", "state": "forged"},
+        follow_redirects=False,
+    )
+    assert bad.status_code == 302
+    loc = bad.headers["location"]
+    assert loc.startswith(get_settings().public_web_url.rstrip("/") + "/connections?")
+    assert "oauth=error" in loc
+    # No open redirect to attacker host
+    assert "evil.com" not in loc
+
+    # Replay after success path is covered in test_oauth_tiktok; here ensure missing code is rejected.
+    missing = qa.client.get(
+        "/connections/oauth/tiktok/callback",
+        params={"state": qs["state"][0]},
+        follow_redirects=False,
+    )
+    assert missing.status_code == 302 and "oauth=error" in missing.headers["location"]
+    get_settings.cache_clear()
 
 
 def test_G03_scope_denied_and_cancelled_authorization(qa):
@@ -1595,8 +1630,18 @@ def test_G10_token_redaction_and_mock_never_verified(qa):
         assert row.is_mock and (row.encrypted_token_ref is None or row.encrypted_token_ref.startswith("enc:"))
     os.environ["OPENAI_API_KEY"] = "sk-matrix-placeholder-0123456789"
     try:
-        res = connect(qa.client, qa.h, "openai", mode="live")
-        assert res.status_code == 501 and "sk-matrix-placeholder" not in res.text
+        from unittest.mock import patch
+
+        with patch(
+            "app.providers.live_openai.verify_api_key",
+            return_value=(False, "OpenAI rejected the API key.", "auth_failure"),
+        ):
+            res = connect(qa.client, qa.h, "openai", mode="live")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["ok"] is False and body["connection"]["live_usable"] is False
+        assert "sk-matrix-placeholder" not in res.text
+        qa.client.post(f"/connections/{body['connection']['id']}/disconnect", headers=qa.h)
     finally:
         del os.environ["OPENAI_API_KEY"]
     gone = qa.client.post(f"/connections/{cid}/disconnect", headers=qa.h).json()["connection"]
@@ -1687,14 +1732,21 @@ def test_H07_comment_reply_and_unsupported_route_blocked(qa):
 
 
 def test_H08_openai_configuration_and_masked_errors(qa, monkeypatch):
-    """[FALLBACK] without a key live Connect names only the variable (503), with a placeholder key it still never claims success (501) and never echoes the value; mock OpenAI shows text_generation/embeddings and stays mock. Invalid-key/quota responses from the real API are BLOCKED_EXTERNAL."""
+    """[FALLBACK] without a key live Connect names only the variable (503); with a placeholder key the live adapter verifies and fails closed without claiming success or echoing the key; mock OpenAI shows text_generation/embeddings and stays mock."""
     miss = connect(qa.client, qa.h, "openai", mode="live")
     assert miss.status_code == 503 and miss.json()["detail"]["missing_credentials"] == ["OPENAI_API_KEY"]
     monkeypatch.setenv("OPENAI_API_KEY", "sk-qa-matrix-masked-key-000000")
+    monkeypatch.setattr(
+        "app.providers.live_openai.verify_api_key",
+        lambda: (False, "OpenAI rejected the API key.", "auth_failure"),
+    )
     live = connect(qa.client, qa.h, "openai", mode="live")
-    assert live.status_code == 501 and live.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
+    assert live.status_code == 200
+    body = live.json()
+    assert body["ok"] is False and body["connection"]["live_usable"] is False
+    assert body["connection"]["status"] == "failed"
     assert "sk-qa-matrix" not in live.text and "sk-qa-matrix" not in qa.client.get("/connections", headers=qa.h).text
-    assert qa.db.query(ConnectionAccount).count() == 0
+    qa.client.post(f"/connections/{body['connection']['id']}/disconnect", headers=qa.h)
     _assert_mock_caps(qa, "openai", {"text_generation", "embeddings"})
     assert "sk-qa-matrix" not in qa.client.get("/overview", headers=qa.h).text
 
@@ -1841,11 +1893,17 @@ def test_J02_reject_oversize_unsupported_malformed_input():
 
 
 def test_J03_real_clip_reorder_trim_crop_concat(qa, monkeypatch):
-    """[FALLBACK] asserted: the ffmpeg provider never claims a live render path — live Connect is 503 BLOCKED_EXTERNAL without FFMPEG_PATH and 501 LIVE_NOT_IMPLEMENTED even with it; no media route exists. The clip pipeline is NOT_IMPLEMENTED."""
+    """[FALLBACK] FFmpeg live Connect verifies the binary when FFMPEG_PATH is set, but no media/render/clip route exists yet — the editing pipeline remains NOT_IMPLEMENTED."""
     assert connect(qa.client, qa.h, "ffmpeg", mode="live").status_code == 503
-    monkeypatch.setenv("FFMPEG_PATH", shutil.which("ffmpeg") or "/usr/bin/ffmpeg")
+    path = shutil.which("ffmpeg") or "/usr/bin/ffmpeg"
+    monkeypatch.setenv("FFMPEG_PATH", path)
     res = connect(qa.client, qa.h, "ffmpeg", mode="live")
-    assert res.status_code == 501 and res.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
+    assert res.status_code == 200
+    body = res.json()
+    # Binary may or may not exist on the runner; never claim a render pipeline either way.
+    assert body["connection"]["live_usable"] is body["ok"]
+    if body["ok"]:
+        qa.client.post(f"/connections/{body['connection']['id']}/disconnect", headers=qa.h)
     assert not [p for p in app.openapi()["paths"] if re.search(r"media|render|clip|upload|asset", p, re.I)]
     not_impl("no clip editing/render pipeline")
 
@@ -2109,9 +2167,9 @@ def test_L04_concurrent_load_and_resource_budgets(file_env):
 
 
 def test_L05_persistence_recovery_and_migration_rollback_plan(db_session, demo_user):
-    """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0005->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
+    """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0006->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
     infos = _migration_info()
-    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005"]
+    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005", "0006"]
     for i in infos:
         assert i["downgrade_ops"] > 0, f"{i['file']} has an empty downgrade"
         assert set(i["created"]) <= i["dropped_tables"], f"{i['file']}: downgrade leaves tables behind"

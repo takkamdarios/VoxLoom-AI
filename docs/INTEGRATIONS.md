@@ -20,40 +20,43 @@ The product UI offers **Connect** for the live path only. Simulated “mock conn
 
 ## Provider board
 
-| Provider | Target phase | Current | Notes |
-|----------|--------------|---------|--------|
-| In-app alerts | 5 / prod sprint | `TESTED_MOCK` / live Connect | In-app **Connect** works without OAuth; SMTP email change blocked |
-| TikTok | 3 | `BLOCKED_EXTERNAL` | Needs app + credentials; read-only first when live |
-| Meta (IG/FB) | 6 | `BLOCKED_EXTERNAL` | Needs app + credentials |
-| YouTube | 6 | `BLOCKED_EXTERNAL` | Native metrics kept separate when required |
-| LinkedIn | 6 | `DEFERRED` | Adapter shape reserved |
-| OpenAI API | 2+ | Mock-first for LLM calls | Empty key → no live generation claimed |
-| Ollama (local) | 2+ | Not wired | SSRF-safe allowlist when enabled |
-| Sign in with ChatGPT | 6 | `BLOCKED_EXTERNAL` | Commercial partner access |
-| Runway | 4 | Not started | Until budget + keys |
-| WhatsApp Cloud API | 5 | Not started | Opt-in recipient ≠ Business sender |
-| MinIO / S3 | 1 / 4 | Often `BLOCKED_EXTERNAL` locally | Registry pull may fail |
-| FFmpeg worker | 4 | `NOT_STARTED` | Local render |
+| Provider | Live path | Credentials | Notes |
+|----------|-----------|-------------|--------|
+| TikTok | OAuth Login Kit v2 + PKCE | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Read-only: `user.info.basic`, `video.list` |
+| Instagram | Meta Facebook Login | `META_APP_ID`, `META_APP_SECRET` | Needs IG Business linked to a Page |
+| Facebook | Meta Facebook Login | `META_APP_ID`, `META_APP_SECRET` | Page insights read |
+| YouTube | Google OAuth + PKCE | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (or `YOUTUBE_*`) | Analytics + channel readonly |
+| OpenAI | API key verify | `OPENAI_API_KEY` | Models API probe |
+| ChatGPT | Honest unavailable | `CHATGPT_CLIENT_ID`, `CHATGPT_CLIENT_SECRET` | Partner Sign-in required; use OpenAI for models |
+| Local AI | HTTP probe | `LOCAL_AI_BASE_URL` | SSRF-guarded |
+| Runway | API key verify | `RUNWAY_API_KEY` | Auth probe only (no render pipeline yet) |
+| FFmpeg | Local binary | `FFMPEG_PATH` | Connect verifies binary; clip Studio still open |
+| WhatsApp | Graph API | `WHATSAPP_ACCESS_TOKEN` (or `WHATSAPP_BUSINESS_TOKEN`), `WHATSAPP_PHONE_NUMBER_ID` | Sender verify |
+| Email | SMTP login | `SMTP_HOST`, `SMTP_USERNAME`/`SMTP_USER`, `SMTP_PASSWORD` | Login verify |
+| In-app | Local | _(none)_ | Alerts center delivery |
+
+Without credentials → Connect returns `BLOCKED_EXTERNAL` and lists missing env **names** only.
 
 ## How Connections Center behaves
 
 1. Operator opens **Connections**.  
 2. Sees the provider catalog (social / intelligence / media / notifications).  
-3. Chooses **Connect** → live OAuth/config path.  
+3. Chooses **Connect** → live OAuth redirect or server-side credential verify.  
 4. Without credentials → honest **blocked** response; nothing is marked connected.  
 5. **Test connection** runs a measured health ping when a real connection exists.
 
-Implementation: `services/api` connections routers/providers and `apps/web` Connections pages. See [TRACEABILITY.md](./TRACEABILITY.md).
-
-## Enabling a real provider (checklist)
+## Enabling OAuth providers
 
 Do this **outside** chat transcripts; never paste secrets into prompts.
 
-1. Create the official developer app with the provider.  
-2. Put client id/secret in local `.env` / secret store only.  
-3. Confirm redirect URLs match `PUBLIC_WEB_URL`.  
-4. Keep `EXTERNAL_WRITES_ENABLED=false` until read path is verified.  
-5. Update [STATUS.md](./STATUS.md) only after sandbox proof — then `VERIFIED_SANDBOX`, never jump to `VERIFIED_LIVE` casually.
+Register these redirect URIs (or set `TIKTOK_REDIRECT_URI` / `META_REDIRECT_URI` / `GOOGLE_REDIRECT_URI`):
+
+- TikTok: `{PUBLIC_API_URL}/connections/oauth/tiktok/callback`
+- Instagram: `{PUBLIC_API_URL}/connections/oauth/instagram/callback`
+- Facebook: `{PUBLIC_API_URL}/connections/oauth/facebook/callback`
+- YouTube: `{PUBLIC_API_URL}/connections/oauth/youtube/callback`
+
+Keep `EXTERNAL_WRITES_ENABLED=false` until read paths are verified. Tokens for OAuth providers are encrypted at rest in `connection_secrets`.
 
 ## Related
 

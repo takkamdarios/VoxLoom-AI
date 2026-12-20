@@ -4,12 +4,15 @@ import math
 import time
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_db
 from app.models.connection import LIVE_USABLE_STATUSES, ConnectionAccount, ConnectionStatus, ProviderKey
 from app.models.user import Role
@@ -25,8 +28,21 @@ from app.providers import (
     live_adapter_available,
     missing_live_credentials,
 )
+from app.providers.oauth_flow import (
+    OAUTH_PROVIDERS,
+    account_ref_for,
+    build_authorize_url,
+    exchange_code,
+    fetch_identity,
+    pkce_mode_for,
+    probe_identity,
+    refresh_token,
+    revoke_token,
+)
 from app.services.alerts import safe_emit_alert
+from app.services.oauth import consume_oauth_state, create_oauth_state
 from app.services.qa_guards import assert_connection_mocks_allowed
+from app.services import token_vault
 from app.tenancy import assert_role, workspace_from_header
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -73,6 +89,13 @@ class ConnectionOut(BaseModel):
     last_health_ping_ms: int | None = None
     last_health_checked_at: datetime | None = None
     last_health_category: str | None = None
+    # Setup honesty (names only — never secret values)
+    missing_credentials: list[str] = []
+    live_adapter_ready: bool = False
+    live_connect_available: bool = False
+    profile_url: str | None = None
+    granted_scopes: list[str] = []
+    metadata: dict[str, Any] = {}
     created_at: datetime | None
     updated_at: datetime | None
 
@@ -87,6 +110,8 @@ class ConnectionActionOut(BaseModel):
     ping_ms: int | None = None
     checked_at: datetime | None = None
     category: str | None = None  # ok | auth_failure | timeout | rate_limit | network | stale
+    # Present when the operator must leave the app to finish provider consent.
+    authorization_url: str | None = None
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -95,15 +120,27 @@ def _utc(value: datetime | None) -> datetime | None:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
+def _setup_flags(provider_key: str) -> tuple[list[str], bool, bool]:
+    missing = missing_live_credentials(provider_key)
+    adapter_ready = live_adapter_available(provider_key)
+    return missing, adapter_ready, adapter_ready and not missing
+
+
 def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> ConnectionOut:
+    missing, adapter_ready, connectable = _setup_flags(spec.key)
     if row is None:
         return ConnectionOut(
             id=None, workspace_id=workspace_id, provider_key=spec.key, group=spec.group, name=spec.name,
             note=spec.note, display_name=spec.name, account_ref=None,
             status=ConnectionStatus.disconnected.value, capabilities=[], last_verified_at=None, last_error=None,
             expires_at=None, is_mock=False, mode=None, live_usable=False, qa_run_id=None,
-            has_token_ref=False, created_at=None, updated_at=None,
+            has_token_ref=False, missing_credentials=missing, live_adapter_ready=adapter_ready,
+            live_connect_available=connectable, profile_url=None, granted_scopes=[], metadata={},
+            created_at=None, updated_at=None,
         )
+    meta = dict(row.metadata_json or {})
+    if row.profile_url and "profile_url" not in meta:
+        meta["profile_url"] = row.profile_url
     return ConnectionOut(
         id=row.id, workspace_id=row.workspace_id, provider_key=spec.key, group=spec.group, name=spec.name,
         note=spec.note, display_name=row.display_name, account_ref=row.account_ref, status=row.status.value,
@@ -114,8 +151,61 @@ def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> Con
         qa_run_id=row.qa_run_id, has_token_ref=bool(row.encrypted_token_ref),
         last_health_ping_ms=row.last_health_ping_ms, last_health_checked_at=_utc(row.last_health_checked_at),
         last_health_category=row.last_health_category,
+        missing_credentials=missing, live_adapter_ready=adapter_ready, live_connect_available=connectable,
+        profile_url=row.profile_url or meta.get("profile_url"),
+        granted_scopes=list(row.granted_scopes or meta.get("granted_scopes") or []),
+        metadata=meta,
         created_at=_utc(row.created_at), updated_at=_utc(row.updated_at),
     )
+
+
+def _oauth_redirect_uri(provider_key: str) -> str:
+    settings = get_settings()
+    overrides = {
+        "tiktok": settings.tiktok_redirect_uri,
+        "instagram": settings.meta_redirect_uri,
+        "facebook": settings.meta_redirect_uri,
+        "youtube": settings.google_redirect_uri,
+    }
+    custom = (overrides.get(provider_key) or "").strip()
+    if custom:
+        return custom
+    return f"{settings.public_api_url.rstrip('/')}/connections/oauth/{provider_key}/callback"
+
+
+def _web_connections_redirect(**params: str) -> RedirectResponse:
+    base = get_settings().public_web_url.rstrip("/")
+    qs = urlencode({k: v for k, v in params.items() if v})
+    return RedirectResponse(url=f"{base}/connections?{qs}", status_code=302)
+
+
+def _get_or_create_live_row(
+    db: Session, *, workspace_id: uuid.UUID, provider_key: str, display_name: str
+) -> ConnectionAccount:
+    row = (
+        db.query(ConnectionAccount)
+        .filter(
+            ConnectionAccount.workspace_id == workspace_id,
+            ConnectionAccount.provider_key == ProviderKey(provider_key),
+            ConnectionAccount.account_ref == LIVE_ACCOUNT_REF,
+        )
+        .first()
+    )
+    if row is None:
+        row = ConnectionAccount(
+            id=uuid.uuid4(),
+            workspace_id=workspace_id,
+            provider_key=ProviderKey(provider_key),
+            display_name=display_name,
+            account_ref=LIVE_ACCOUNT_REF,
+            is_mock=False,
+            capabilities=[],
+            metadata_json={},
+        )
+        row.status = ConnectionStatus.connecting
+        db.add(row)
+        db.flush()
+    return row
 
 
 def _snapshot(row: ConnectionAccount) -> AccountSnapshot:
@@ -270,24 +360,48 @@ def connect(
                     "message": f"A live {spec.name} adapter is not implemented yet. No connection was created.",
                 },
             )
-        row = (
-            db.query(ConnectionAccount)
-            .filter(
-                ConnectionAccount.workspace_id == workspace.id,
-                ConnectionAccount.provider_key == ProviderKey(provider_key),
-                ConnectionAccount.account_ref == LIVE_ACCOUNT_REF,
-            )
-            .first()
+        row = _get_or_create_live_row(
+            db, workspace_id=workspace.id, provider_key=provider_key, display_name=spec.name
         )
-        if row is None:
-            row = ConnectionAccount(
-                id=uuid.uuid4(), workspace_id=workspace.id, provider_key=ProviderKey(provider_key),
-                display_name=spec.name, account_ref=LIVE_ACCOUNT_REF,
-                is_mock=False, capabilities=[], metadata_json={},
-            )
-            row.status = ConnectionStatus.connecting
-            db.add(row)
         row.qa_run_id = body.qa_run_id
+
+        # OAuth providers: create state/PKCE and return authorization_url for the UI to redirect.
+        if getattr(live_adapter, "requires_oauth", False):
+            if provider_key not in OAUTH_PROVIDERS:
+                raise HTTPException(
+                    status_code=501,
+                    detail={
+                        "code": "LIVE_NOT_IMPLEMENTED",
+                        "provider_key": provider_key,
+                        "message": f"OAuth for {spec.name} is not implemented yet.",
+                    },
+                )
+            scopes = getattr(live_adapter, "default_scopes", "")
+            redirect_uri = _oauth_redirect_uri(provider_key)
+            state_row, challenge = create_oauth_state(
+                db,
+                provider_key=provider_key,
+                workspace_id=workspace.id,
+                user_id=membership.user_id,
+                redirect_uri=redirect_uri,
+                scopes=scopes,
+                pkce_mode=pkce_mode_for(provider_key),
+            )
+            auth_url = build_authorize_url(
+                provider_key,
+                redirect_uri=redirect_uri,
+                state=state_row.state,
+                code_challenge=challenge,
+                scopes=scopes,
+            )
+            result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
+            _apply(row, result, is_connect=True)
+            db.commit()
+            db.refresh(row)
+            out = _action_out(workspace.id, row, result)
+            out.authorization_url = auth_url
+            return out
+
         result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
         _apply(row, result, is_connect=True)
         db.commit()
@@ -324,6 +438,168 @@ def connect(
     return out
 
 
+@router.get("/oauth/{provider_key}/callback")
+def oauth_callback(
+    provider_key: str,
+    code: str | None = Query(None),
+    state: str | None = Query(None),
+    error: str | None = Query(None),
+    error_description: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Provider redirect target. Trust is state-bound (no session cookie required)."""
+    if provider_key not in OAUTH_PROVIDERS:
+        return _web_connections_redirect(oauth="error", provider=provider_key, reason="unsupported_provider")
+    if error:
+        reason = (error_description or error)[:200]
+        return _web_connections_redirect(oauth="denied", provider=provider_key, reason=reason)
+    if not code or not state:
+        return _web_connections_redirect(oauth="error", provider=provider_key, reason="missing_code_or_state")
+
+    try:
+        oauth_row = consume_oauth_state(db, state, provider_key=provider_key)
+    except ValueError as exc:
+        return _web_connections_redirect(oauth="error", provider=provider_key, reason=str(exc))
+
+    spec = PROVIDER_INDEX[provider_key]
+    adapter = get_live_adapter(provider_key)
+    if adapter is None or not hasattr(adapter, "complete_from_tokens"):
+        return _web_connections_redirect(oauth="error", provider=provider_key, reason="adapter_missing")
+
+    try:
+        token_payload = exchange_code(
+            provider_key,
+            code=code,
+            redirect_uri=oauth_row.redirect_uri,
+            code_verifier=oauth_row.code_verifier,
+        )
+        identity = fetch_identity(provider_key, token_payload["access_token"])
+    except Exception as exc:  # noqa: BLE001 — surface provider errors to the UI, never leak tokens
+        db.commit()  # persist consumed state even on failure (anti-replay)
+        return _web_connections_redirect(
+            oauth="error", provider=provider_key, reason=str(exc)[:200] or "token_exchange_failed"
+        )
+
+    result = adapter.complete_from_tokens(  # type: ignore[attr-defined]
+        spec, token_payload=token_payload, user=identity, scopes=oauth_row.scopes
+    )
+    account_ref = account_ref_for(provider_key, identity, token_payload)
+    open_id = str((result.metadata or {}).get("open_id") or "unknown")
+
+    row = (
+        db.query(ConnectionAccount)
+        .filter(
+            ConnectionAccount.workspace_id == oauth_row.workspace_id,
+            ConnectionAccount.provider_key == ProviderKey(provider_key),
+            ConnectionAccount.account_ref == account_ref,
+        )
+        .first()
+    )
+    if row is None:
+        row = (
+            db.query(ConnectionAccount)
+            .filter(
+                ConnectionAccount.workspace_id == oauth_row.workspace_id,
+                ConnectionAccount.provider_key == ProviderKey(provider_key),
+                ConnectionAccount.account_ref == LIVE_ACCOUNT_REF,
+                ConnectionAccount.is_mock.is_(False),
+            )
+            .first()
+        )
+    if row is None:
+        row = ConnectionAccount(
+            id=uuid.uuid4(),
+            workspace_id=oauth_row.workspace_id,
+            provider_key=ProviderKey(provider_key),
+            display_name=spec.name,
+            account_ref=account_ref,
+            is_mock=False,
+            capabilities=[],
+            metadata_json={},
+        )
+        row.status = ConnectionStatus.connecting
+        db.add(row)
+        db.flush()
+
+    row.account_ref = account_ref
+    row.display_name = str((result.metadata or {}).get("display_name") or spec.name)
+    row.profile_url = (result.metadata or {}).get("profile_url")
+    row.granted_scopes = list((result.metadata or {}).get("granted_scopes") or [])
+    _apply(row, result, is_connect=True)
+
+    vault_payload = {
+        "provider": provider_key,
+        "access_token": token_payload.get("access_token"),
+        "refresh_token": token_payload.get("refresh_token"),
+        "page_access_token": identity.get("page_access_token"),
+        "open_id": open_id,
+        "scope": token_payload.get("scope") or oauth_row.scopes,
+        "token_type": token_payload.get("token_type", "Bearer"),
+        "refresh_expires_in": token_payload.get("refresh_expires_in"),
+    }
+    if result.ok:
+        row.encrypted_token_ref = token_vault.store_secret(db, row.id, vault_payload)
+    db.commit()
+    db.refresh(row)
+    _emit_connection_alert(
+        db, oauth_row.workspace_id, row, event="connected", ok=result.ok, message=result.message
+    )
+    return _web_connections_redirect(
+        oauth="success" if result.ok else "error",
+        provider=provider_key,
+        reason="" if result.ok else (result.last_error or result.message)[:200],
+    )
+
+
+def _oauth_probe(db: Session, row: ConnectionAccount) -> AdapterResult:
+    """Live health check using vaulted access token (refresh once on auth failure)."""
+    provider_key = row.provider_key.value
+    label = PROVIDER_INDEX.get(provider_key).name if provider_key in PROVIDER_INDEX else provider_key
+    secret = token_vault.load_secret(db, row.id)
+    if not secret or not secret.get("access_token"):
+        return AdapterResult(
+            ok=False, status=ConnectionStatus.expired, mode=MODE_LIVE,
+            message=f"{label} tokens are missing; reconnect.", last_error="missing_tokens",
+            transitions=(row.status.value, ConnectionStatus.expired.value),
+            metadata={"health_category": "auth_failure"},
+        )
+    try:
+        probe_identity(provider_key, secret["access_token"])
+        return AdapterResult(
+            ok=True, status=row.status, mode=MODE_LIVE, message=f"{label} session healthy.",
+            capabilities=tuple(row.capabilities or ()), verified=True,
+            transitions=(row.status.value,), metadata={"health_category": "ok"},
+        )
+    except Exception:  # noqa: BLE001
+        try:
+            payload = refresh_token(provider_key, secret)
+            secret = {
+                **secret,
+                "access_token": payload.get("access_token") or secret.get("access_token"),
+                "refresh_token": payload.get("refresh_token") or secret.get("refresh_token"),
+                "scope": payload.get("scope") or secret.get("scope"),
+            }
+            row.encrypted_token_ref = token_vault.store_secret(db, row.id, secret)
+            from app.providers.oauth_flow import token_expiry_for
+
+            row.expires_at = token_expiry_for(provider_key, payload)
+            probe_identity(provider_key, secret["access_token"])
+            return AdapterResult(
+                ok=True, status=ConnectionStatus.authorized_read_only, mode=MODE_LIVE,
+                message=f"{label} token refreshed.",
+                capabilities=tuple(row.capabilities or ()), verified=True,
+                expires_at=row.expires_at,
+                transitions=(row.status.value,), metadata={"health_category": "ok"},
+            )
+        except Exception as exc:  # noqa: BLE001
+            return AdapterResult(
+                ok=False, status=ConnectionStatus.expired, mode=MODE_LIVE,
+                message=f"{label} refresh failed; reconnect.", last_error=str(exc)[:200],
+                transitions=(row.status.value, ConnectionStatus.expired.value),
+                metadata={"health_category": "auth_failure"},
+            )
+
+
 @router.post("/{connection_id}/test", response_model=ConnectionActionOut)
 def test_connection(
     connection_id: uuid.UUID,
@@ -337,7 +613,10 @@ def test_connection(
     if body and body.simulate and not row.is_mock:
         raise HTTPException(status_code=422, detail="simulate is only valid for mock connections")
     started = time.perf_counter()
-    result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
+    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+        result = _oauth_probe(db, row)
+    else:
+        result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
     ping_ms = max(0, math.ceil((time.perf_counter() - started) * 1000))
     checked_at = datetime.now(UTC)
     category = _health_category(result)
@@ -365,7 +644,10 @@ def refresh_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
-    result = _adapter_for(row).refresh(_snapshot(row))
+    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+        result = _oauth_probe(db, row)
+    else:
+        result = _adapter_for(row).refresh(_snapshot(row))
     _apply(row, result)
     db.commit()
     db.refresh(row)
@@ -381,8 +663,18 @@ def disconnect_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
+    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+        secret = token_vault.load_secret(db, row.id)
+        if secret and secret.get("access_token"):
+            try:
+                revoke_token(row.provider_key.value, secret["access_token"])
+            except Exception:  # noqa: BLE001 — best-effort revoke
+                pass
+        token_vault.clear_secret(db, row.id)
     result = _adapter_for(row).disconnect(_snapshot(row))
     _apply(row, result)
+    row.profile_url = None
+    row.granted_scopes = None
     db.commit()
     db.refresh(row)
     out = _action_out(workspace.id, row, result)

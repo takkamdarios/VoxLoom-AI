@@ -159,6 +159,14 @@ export interface Connection {
   last_health_ping_ms?: number | null;
   last_health_checked_at?: string | null;
   last_health_category?: HealthCategory | string | null;
+  /** Env var *names* still missing for live Connect (never secret values). */
+  missing_credentials?: string[];
+  /** True when a real live adapter exists for this provider. */
+  live_adapter_ready?: boolean;
+  /** True when Connect can succeed now (adapter + credentials). */
+  live_connect_available?: boolean;
+  profile_url?: string | null;
+  granted_scopes?: string[];
   /** Optional free-form provider metadata; only used for allowlisted external profile links. */
   metadata?: Record<string, unknown> | null;
   created_at: string | null;
@@ -177,6 +185,8 @@ export interface ConnectionAction {
   ping_ms?: number | null;
   checked_at?: string | null;
   category?: HealthCategory | string | null;
+  /** When set, the UI must navigate here to finish provider OAuth consent. */
+  authorization_url?: string | null;
 }
 
 export interface ConnectOptions {

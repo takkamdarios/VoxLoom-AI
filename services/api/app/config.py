@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     external_writes_enabled: bool = False
     default_timezone: str = "Europe/Brussels"
 
+    # OAuth callback overrides (else PUBLIC_API_URL + /connections/oauth/{provider}/callback).
+    tiktok_redirect_uri: str = ""
+    meta_redirect_uri: str = ""
+    google_redirect_uri: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

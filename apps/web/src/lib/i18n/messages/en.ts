@@ -419,6 +419,13 @@ export const en = {
     failureReason: "Reason",
     connect: "Connect",
     reconnect: "Reconnect",
+    setupCredentials:
+      "{provider} is not ready to connect. Add these server env vars (never paste secrets into chat): {names}. OAuth still needs an approved developer app.",
+    setupAdapterPending:
+      "{provider} is waiting on server credentials. Every catalog provider has a live adapter; Connect appears once the required env vars are set.",
+    oauthSuccess: "{provider} connected successfully.",
+    oauthDenied: "{provider} authorization was cancelled or denied.{reason}",
+    oauthError: "{provider} authorization failed.{reason}",
     test: "Test",
     refresh: "Refresh",
     disconnect: "Disconnect",

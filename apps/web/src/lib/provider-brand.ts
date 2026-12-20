@@ -100,11 +100,17 @@ export function externalProfileUrl(conn: {
   provider_key: string;
   account_ref?: string | null;
   is_mock?: boolean;
+  profile_url?: string | null;
   metadata?: Record<string, unknown> | null;
 }): string | null {
   if (!SOCIAL_PROVIDERS.has(conn.provider_key)) return null;
   if (conn.is_mock) return null;
-  const candidates: unknown[] = [conn.account_ref, conn.metadata?.profile_url, conn.metadata?.url];
+  const candidates: unknown[] = [
+    conn.profile_url,
+    conn.account_ref,
+    conn.metadata?.profile_url,
+    conn.metadata?.url,
+  ];
   for (const c of candidates) {
     const safe = safeProfileUrl(conn.provider_key, c);
     if (safe) return safe;

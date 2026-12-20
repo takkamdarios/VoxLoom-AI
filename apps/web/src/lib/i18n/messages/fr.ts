@@ -422,6 +422,13 @@ export const fr: MessageTree = {
     failureReason: "Raison",
     connect: "Connecter",
     reconnect: "Reconnecter",
+    setupCredentials:
+      "{provider} n’est pas prêt à se connecter. Ajoutez ces variables d’environnement serveur (ne collez jamais de secrets dans le chat) : {names}. OAuth exige encore une app développeur approuvée.",
+    setupAdapterPending:
+      "{provider} attend des identifiants serveur. Chaque fournisseur du catalogue a un adaptateur live ; Connecter apparaît dès que les variables d’environnement requises sont définies.",
+    oauthSuccess: "{provider} connecté avec succès.",
+    oauthDenied: "Autorisation {provider} annulée ou refusée.{reason}",
+    oauthError: "Échec de l’autorisation {provider}.{reason}",
     test: "Tester",
     refresh: "Actualiser",
     disconnect: "Déconnecter",

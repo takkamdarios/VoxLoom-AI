@@ -3,7 +3,8 @@
 import clsx from "clsx";
 import { Activity, Ellipsis, ExternalLink, KeyRound, RefreshCw, Unplug } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BeaconLoader } from "@/components/brand/BeaconLoader";
 import { ConnectingBeacon } from "@/components/connections/ConnectingBeacon";
 import { ProviderBrandIcon } from "@/components/connections/ProviderBrandIcon";
@@ -70,7 +71,18 @@ function healthCategoryLabel(t: Translate, category: string): string {
 
 export default function ConnectionsPage() {
   const t = useT();
+  return (
+    <Suspense fallback={<BeaconLoader fullscreen label={t("connections.loading")} />}>
+      <ConnectionsPanel />
+    </Suspense>
+  );
+}
+
+function ConnectionsPanel() {
+  const t = useT();
   const { locale } = useLocale();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
   const [busy, setBusy] = useState<string | null>(null);
   // AUD-10: key UI state by account id (or provider for never-connected catalog rows).
@@ -88,6 +100,34 @@ export default function ConnectionsPage() {
     setOverrides({});
   }, [data]);
 
+  // Surface OAuth callback outcomes from the API redirect (?oauth=success|denied|error).
+  useEffect(() => {
+    const oauth = searchParams.get("oauth");
+    if (!oauth) return;
+    const provider = searchParams.get("provider") || "provider";
+    const rawReason = searchParams.get("reason")?.trim() || "";
+    const reason = rawReason ? ` ${rawReason}` : "";
+    const key = `catalog:${provider}`;
+    if (oauth === "success") {
+      setNotices((n) => ({
+        ...n,
+        [key]: { tone: "ok", text: t("connections.oauthSuccess", { provider }) },
+      }));
+      void reload();
+    } else if (oauth === "denied") {
+      setNotices((n) => ({
+        ...n,
+        [key]: { tone: "warn", text: t("connections.oauthDenied", { provider, reason }) },
+      }));
+    } else {
+      setNotices((n) => ({
+        ...n,
+        [key]: { tone: "error", text: t("connections.oauthError", { provider, reason }) },
+      }));
+    }
+    router.replace("/connections", { scroll: false });
+  }, [searchParams, t, router, reload]);
+
   const stateKey = (c: Connection) => c.id ?? `catalog:${c.provider_key}`;
 
   const run = useCallback(
@@ -96,6 +136,11 @@ export default function ConnectionsPage() {
       setBusy(`${key}:${action}`);
       try {
         const res = await fn();
+        if (res.authorization_url) {
+          // Leave the app for provider consent; beacon stays until navigation unloads.
+          window.location.assign(res.authorization_url);
+          return;
+        }
         const nextKey = stateKey(res.connection);
         setOverrides((o) => ({ ...o, [nextKey]: res.connection, [key]: res.connection }));
         if (res.ping_ms != null || res.category) {
@@ -384,7 +429,7 @@ function ConnectionCard({
               {mine("disconnect") ? t("connections.working") : t("connections.removeLegacyMock")}
             </button>
           )}
-          {canConnect && (
+          {canConnect && conn.live_connect_available && (
             <button
               type="button"
               className="vl-btn-ghost !py-1.5 !text-xs"
@@ -397,6 +442,16 @@ function ConnectionCard({
                   ? t("connections.reconnect")
                   : t("connections.connect")}
             </button>
+          )}
+          {canConnect && !conn.live_connect_available && (
+            <p className="w-full rounded-lg border border-amber/30 bg-amber/5 px-3 py-2 text-xs text-amber" role="status">
+              {(conn.missing_credentials?.length ?? 0) > 0
+                ? t("connections.setupCredentials", {
+                    provider: conn.name,
+                    names: (conn.missing_credentials ?? []).join(", "),
+                  })
+                : t("connections.setupAdapterPending", { provider: conn.name })}
+            </p>
           )}
           {profileUrl && (
             <a

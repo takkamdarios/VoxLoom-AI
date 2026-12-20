@@ -214,14 +214,26 @@ def test_live_without_credentials_is_blocked_external(client, auth, db_session):
     assert db_session.query(ConnectionAccount).count() == 0  # nothing created, nothing claimed
 
 
-def test_live_with_credentials_still_never_claims_success(client, auth, monkeypatch, db_session):
+def test_live_openai_with_bad_key_never_claims_success(client, auth, monkeypatch, db_session):
     monkeypatch.setenv("OPENAI_API_KEY", "test-placeholder-not-a-real-key")
+
+    def _boom(*_a, **_k):
+        raise RuntimeError("network blocked in test")
+
+    monkeypatch.setattr("app.providers.live_openai.httpx.Client", _boom)
+    # Patch verify to avoid real network: simulate auth failure without echoing the key.
+    monkeypatch.setattr(
+        "app.providers.live_openai.verify_api_key",
+        lambda: (False, "OpenAI rejected the API key.", "auth_failure"),
+    )
     res = _connect(client, auth, provider="openai", mode="live")
-    assert res.status_code == 501
-    assert res.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
-    assert db_session.query(ConnectionAccount).count() == 0
-    # the credential value is never echoed
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] is False
+    assert body["connection"]["status"] == "failed"
+    assert body["connection"]["live_usable"] is False
     assert "test-placeholder" not in res.text
+    assert "test-placeholder" not in body["message"]
 
 
 def test_live_in_app_connect_test_disconnect_roundtrip(client, auth, db_session):

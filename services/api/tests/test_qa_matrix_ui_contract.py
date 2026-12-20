@@ -206,7 +206,7 @@ def test_provider_contract_mock_lifecycle_and_live_blocker(ui, spec, monkeypatch
 
     live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
     if spec.key == "in_app":
-        # In-app is the one live adapter that can complete without external OAuth apps.
+        # In-app completes without external OAuth apps.
         assert live.status_code == 200
         body = live.json()
         assert body["ok"] is True and body["mode"] == "LIVE"
@@ -215,16 +215,82 @@ def test_provider_contract_mock_lifecycle_and_live_blocker(ui, spec, monkeypatch
         cid = body["connection"]["id"]
         assert c.post(f"/connections/{cid}/test", headers=h).json()["ok"] is True
         assert c.post(f"/connections/{cid}/disconnect", headers=h).json()["connection"]["status"] == "disconnected"
-    else:
-        if spec.live_env:
-            assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
-            assert set(live.json()["detail"]["missing_credentials"]) == set(spec.live_env)
-            for name in spec.live_env:
-                monkeypatch.setenv(name, f"qa-canary-{uuid.uuid4().hex}")
-            live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
-        assert live.status_code == 501 and live.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
+    elif spec.key in {"tiktok", "instagram", "facebook", "youtube"}:
+        assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
+        secret_canary = f"qa-canary-{uuid.uuid4().hex}"
+        for name in spec.live_env:
+            # Public client ids may appear in authorize URLs; keep secrets as the canary.
+            if name.endswith("_SECRET") or name.endswith("_SECRET".lower()):
+                monkeypatch.setenv(name, secret_canary)
+            else:
+                monkeypatch.setenv(name, f"qa-public-{spec.key}")
+        if "SECRET" not in "".join(spec.live_env):
+            monkeypatch.setenv(spec.live_env[-1], secret_canary)
+        from app.config import get_settings
+
+        get_settings.cache_clear()
+        live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
+        assert live.status_code == 200, live.text
+        body = live.json()
+        assert body["authorization_url"] and body["connection"]["status"] == "connecting"
+        assert body["connection"]["live_usable"] is False
+        assert secret_canary not in live.text and secret_canary not in (body.get("authorization_url") or "")
+        c.post(f"/connections/{body['connection']['id']}/disconnect", headers=h)
+        get_settings.cache_clear()
+    elif spec.key == "chatgpt":
+        assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
+        for name in spec.live_env:
+            monkeypatch.setenv(name, f"qa-canary-{uuid.uuid4().hex}")
+        live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
+        assert live.status_code == 200
+        body = live.json()
+        assert body["ok"] is False and body["connection"]["status"] == "unavailable"
+        assert body["connection"]["live_usable"] is False
         assert "qa-canary-" not in live.text
-        assert ui.db.query(ConnectionAccount).count() == before  # blocked live attempts never create a row
+        c.post(f"/connections/{body['connection']['id']}/disconnect", headers=h)
+    elif spec.key in {"openai", "local_ai", "runway", "ffmpeg", "whatsapp", "email"}:
+        assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
+        for name in spec.live_env:
+            monkeypatch.setenv(name, f"qa-canary-{uuid.uuid4().hex}")
+        if spec.key == "openai":
+            monkeypatch.setattr(
+                "app.providers.live_openai.verify_api_key",
+                lambda: (False, "OpenAI rejected the API key.", "auth_failure"),
+            )
+        elif spec.key == "local_ai":
+            monkeypatch.setenv("LOCAL_AI_BASE_URL", "http://127.0.0.1:9")
+            monkeypatch.setattr(
+                "app.providers.live_tools.LocalAILiveAdapter._probe",
+                lambda self, base: (False, "Local AI unreachable.", "network"),
+            )
+        elif spec.key == "runway":
+            monkeypatch.setattr(
+                "app.providers.live_tools.RunwayLiveAdapter._verify",
+                lambda self: (False, "Runway rejected the API key.", "auth_failure"),
+            )
+        elif spec.key == "ffmpeg":
+            monkeypatch.setattr(
+                "app.providers.live_tools.FFmpegLiveAdapter._verify",
+                lambda self: (False, "FFmpeg binary not found.", "auth_failure", None),
+            )
+        elif spec.key == "whatsapp":
+            monkeypatch.setattr(
+                "app.providers.live_tools.WhatsAppLiveAdapter._verify",
+                lambda self: (False, "WhatsApp rejected the access token.", "auth_failure"),
+            )
+        elif spec.key == "email":
+            monkeypatch.setattr(
+                "app.providers.live_tools.EmailLiveAdapter._verify",
+                lambda self: (False, "SMTP authentication failed.", "auth_failure"),
+            )
+        live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
+        assert live.status_code == 200, live.text
+        body = live.json()
+        assert body["ok"] is False and body["connection"]["live_usable"] is False
+        assert "qa-canary-" not in live.text
+        c.post(f"/connections/{body['connection']['id']}/disconnect", headers=h)
+    else:
+        raise AssertionError(f"unhandled provider in contract: {spec.key}")
     assert c.post(f"/connections/{spec.key}/connect", json={"mode": "live", "simulate": "failed"}, headers=h).status_code == 422
 
 
