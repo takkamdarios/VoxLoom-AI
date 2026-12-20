@@ -1,0 +1,467 @@
+[
+  {
+    "step": "baseline_list",
+    "http": 200,
+    "providers": [
+      {
+        "p": "tiktok",
+        "status": "disconnected",
+        "live": false,
+        "avail": "operator_configuration_required"
+      },
+      {
+        "p": "instagram",
+        "status": "disconnected",
+        "live": false,
+        "avail": "operator_configuration_required"
+      },
+      {
+        "p": "facebook",
+        "status": "disconnected",
+        "live": false,
+        "avail": "operator_configuration_required"
+      },
+      {
+        "p": "youtube",
+        "status": "disconnected",
+        "live": false,
+        "avail": "operator_configuration_required"
+      },
+      {
+        "p": "openai",
+        "status": "verified_write",
+        "live": true,
+        "avail": "available"
+      },
+      {
+        "p": "chatgpt",
+        "status": "disconnected",
+        "live": false,
+        "avail": "user_configuration_required"
+      },
+      {
+        "p": "local_ai",
+        "status": "disconnected",
+        "live": false,
+        "avail": "user_configuration_required"
+      },
+      {
+        "p": "runway",
+        "status": "disconnected",
+        "live": false,
+        "avail": "user_configuration_required"
+      },
+      {
+        "p": "ffmpeg",
+        "status": "disconnected",
+        "live": false,
+        "avail": "user_configuration_required"
+      },
+      {
+        "p": "whatsapp",
+        "status": "disconnected",
+        "live": false,
+        "avail": "operator_configuration_required"
+      },
+      {
+        "p": "email",
+        "status": "disconnected",
+        "live": false,
+        "avail": "user_configuration_required"
+      },
+      {
+        "p": "in_app",
+        "status": "verified_write",
+        "live": true,
+        "avail": "available"
+      }
+    ]
+  },
+  {
+    "step": "tiktok_live_connect",
+    "method": "POST",
+    "path": "/connections/tiktok/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "tiktok",
+      "reason_code": "operator_config_required",
+      "message": "TikTok isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "tiktok",
+      "reason_code": "operator_config_required",
+      "message": "TikTok isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    }
+  },
+  {
+    "step": "instagram_live_connect",
+    "method": "POST",
+    "path": "/connections/instagram/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "instagram",
+      "reason_code": "operator_config_required",
+      "message": "Instagram isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "instagram",
+      "reason_code": "operator_config_required",
+      "message": "Instagram isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    }
+  },
+  {
+    "step": "facebook_live_connect",
+    "method": "POST",
+    "path": "/connections/facebook/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "facebook",
+      "reason_code": "operator_config_required",
+      "message": "Facebook isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "facebook",
+      "reason_code": "operator_config_required",
+      "message": "Facebook isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    }
+  },
+  {
+    "step": "youtube_live_connect",
+    "method": "POST",
+    "path": "/connections/youtube/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "youtube",
+      "reason_code": "operator_config_required",
+      "message": "YouTube isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "youtube",
+      "reason_code": "operator_config_required",
+      "message": "YouTube isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    }
+  },
+  {
+    "step": "whatsapp_live_connect",
+    "method": "POST",
+    "path": "/connections/whatsapp/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "whatsapp",
+      "reason_code": "operator_config_required",
+      "message": "WhatsApp isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "whatsapp",
+      "reason_code": "operator_config_required",
+      "message": "WhatsApp isn\u2019t available on this VoxLoom. No connection was created.",
+      "missing_credentials": []
+    }
+  },
+  {
+    "step": "in_app_test",
+    "method": "POST",
+    "path": "/connections/7d50ad81-66a8-4dfb-b5b4-7f487c7ee344/test",
+    "http": 200,
+    "ok": true,
+    "message": "In-app channel healthy.",
+    "detail": null,
+    "connection": {
+      "provider_key": "in_app",
+      "status": "verified_write",
+      "live_usable": true,
+      "is_mock": false,
+      "mode": "LIVE"
+    },
+    "ping_ms": 7,
+    "category": "ok"
+  },
+  {
+    "step": "in_app_disconnect",
+    "method": "POST",
+    "path": "/connections/7d50ad81-66a8-4dfb-b5b4-7f487c7ee344/disconnect",
+    "http": 200,
+    "ok": true,
+    "message": "Disconnected.",
+    "detail": null,
+    "connection": {
+      "provider_key": "in_app",
+      "status": "disconnected",
+      "live_usable": false,
+      "is_mock": false,
+      "mode": "LIVE"
+    }
+  },
+  {
+    "step": "in_app_reconnect",
+    "method": "POST",
+    "path": "/connections/in_app/connect",
+    "http": 200,
+    "ok": true,
+    "message": "In-app notifications connected. Alerts will deliver inside VoxLoom.",
+    "detail": null,
+    "connection": {
+      "provider_key": "in_app",
+      "status": "verified_write",
+      "live_usable": true,
+      "is_mock": false,
+      "mode": "LIVE"
+    }
+  },
+  {
+    "step": "in_app_test_after_reconnect",
+    "method": "POST",
+    "path": "/connections/7d50ad81-66a8-4dfb-b5b4-7f487c7ee344/test",
+    "http": 200,
+    "ok": true,
+    "message": "In-app channel healthy.",
+    "detail": null,
+    "connection": {
+      "provider_key": "in_app",
+      "status": "verified_write",
+      "live_usable": true,
+      "is_mock": false,
+      "mode": "LIVE"
+    },
+    "ping_ms": 2,
+    "category": "ok"
+  },
+  {
+    "step": "openai_test",
+    "method": "POST",
+    "path": "/connections/59b15cb6-7bd1-4bfe-9c2a-a688a59e2f02/test",
+    "http": 200,
+    "ok": true,
+    "message": "OpenAI API key verified.",
+    "detail": null,
+    "connection": {
+      "provider_key": "openai",
+      "status": "verified_write",
+      "live_usable": true,
+      "is_mock": false,
+      "mode": "LIVE"
+    },
+    "ping_ms": 1333,
+    "category": "ok"
+  },
+  {
+    "step": "openai_disconnect",
+    "method": "POST",
+    "path": "/connections/59b15cb6-7bd1-4bfe-9c2a-a688a59e2f02/disconnect",
+    "http": 200,
+    "ok": true,
+    "message": "OpenAI disconnected.",
+    "detail": null,
+    "connection": {
+      "provider_key": "openai",
+      "status": "disconnected",
+      "live_usable": false,
+      "is_mock": false,
+      "mode": "LIVE"
+    }
+  },
+  {
+    "step": "openai_live_connect_no_key",
+    "method": "POST",
+    "path": "/connections/openai/connect",
+    "http": 200,
+    "ok": true,
+    "message": "OpenAI connected. Text generation and embeddings are available.",
+    "detail": null,
+    "connection": {
+      "provider_key": "openai",
+      "status": "verified_write",
+      "live_usable": true,
+      "is_mock": false,
+      "mode": "LIVE"
+    }
+  },
+  {
+    "step": "chatgpt_live_connect",
+    "method": "POST",
+    "path": "/connections/chatgpt/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "chatgpt",
+      "reason_code": "user_config_required",
+      "message": "Live ChatGPT connection is blocked: add your key in Connections first. No connection was created.",
+      "missing_credentials": [
+        "CHATGPT_CLIENT_ID",
+        "CHATGPT_CLIENT_SECRET"
+      ]
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "chatgpt",
+      "reason_code": "user_config_required",
+      "message": "Live ChatGPT connection is blocked: add your key in Connections first. No connection was created.",
+      "missing_credentials": [
+        "CHATGPT_CLIENT_ID",
+        "CHATGPT_CLIENT_SECRET"
+      ]
+    }
+  },
+  {
+    "step": "local_ai_live_connect",
+    "method": "POST",
+    "path": "/connections/local_ai/connect",
+    "http": 503,
+    "ok": null,
+    "message": null,
+    "detail": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "local_ai",
+      "reason_code": "user_config_required",
+      "message": "Live Local AI connection is blocked: add your key in Connections first. No connection was created.",
+      "missing_credentials": [
+        "LOCAL_AI_BASE_URL"
+      ]
+    },
+    "blocked": {
+      "code": "BLOCKED_EXTERNAL",
+      "provider_key": "local_ai",
+      "reason_code": "user_config_required",
+      "message": "Live Local AI connection is blocked: add your key in Connections first. No connection was created.",
+      "missing_credentials": [
+        "LOCAL_AI_BASE_URL"
+      ]
+    }
+  },
+  {
+    "step": "tiktok_disconnect_leftover",
+    "method": "POST",
+    "path": "/connections/cde8e557-00c4-4c3b-82b4-03173daca973/disconnect",
+    "http": 200,
+    "ok": true,
+    "message": "Disconnected.",
+    "detail": null,
+    "connection": {
+      "provider_key": "tiktok",
+      "status": "disconnected",
+      "live_usable": false,
+      "is_mock": true,
+      "mode": "TESTED_MOCK"
+    }
+  },
+  {
+    "step": "final_list",
+    "providers": [
+      {
+        "p": "tiktok",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "operator_configuration_required",
+        "mock": true
+      },
+      {
+        "p": "instagram",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "operator_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "facebook",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "operator_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "youtube",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "operator_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "openai",
+        "status": "verified_write",
+        "live_usable": true,
+        "avail": "available",
+        "mock": false
+      },
+      {
+        "p": "chatgpt",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "user_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "local_ai",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "user_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "runway",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "user_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "ffmpeg",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "user_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "whatsapp",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "operator_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "email",
+        "status": "disconnected",
+        "live_usable": false,
+        "avail": "user_configuration_required",
+        "mock": false
+      },
+      {
+        "p": "in_app",
+        "status": "verified_write",
+        "live_usable": true,
+        "avail": "available",
+        "mock": false
+      }
+    ]
+  }
+]

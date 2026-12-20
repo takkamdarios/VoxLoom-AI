@@ -387,18 +387,18 @@ export const fr: MessageTree = {
     membersDesc: "Les invitations de membres et les changements de rôle ne sont pas encore activés pour cet espace.",
     networksTitle: "État des réseaux sociaux",
     networksHelp:
-      "Les apps développeur officielles sont configurées par l’opérateur de déploiement VoxLoom (environnement / gestionnaire de secrets). Les créateurs cliquent seulement sur Connecter — jamais de Client ID ni de secret.",
+      "Les réseaux sociaux se connectent via le service social de la plateforme. Les créateurs cliquent seulement sur Connecter — jamais de Client ID ni de secret.",
     networksOperatorNote:
-      "Page diagnostic uniquement. Définissez TIKTOK_*, INSTAGRAM_*, META_* et GOOGLE_/YOUTUBE_* dans l’environnement serveur, enregistrez l’URI de redirection ci-dessous chez chaque fournisseur, puis les créateurs peuvent Connecter.",
+      "Page diagnostic uniquement. Les opérateurs définissent AYRSHARE_API_KEY (et VOXLOOM_PUBLIC_ORIGIN) dans l’environnement serveur, puis les créateurs peuvent Connecter chaque réseau.",
     networksCreatorNote:
       "Les influenceurs ne configurent jamais les apps développeur. Quand un réseau est Prêt, ouvrez Connexions et cliquez sur Connecter.",
     networksDenied: "Les diagnostics réseaux sont disponibles dans Paramètres.",
     networksReady: "Prêt",
     networksConfigured: "Configuré par l’opérateur",
     networksMissingEnv: "Config opérateur requise",
-    networksReadyDetail: "Les identifiants {provider} sont présents sur cette installation. Les créateurs peuvent Connecter depuis Connexions.",
+    networksReadyDetail: "{provider} est prêt sur cette installation. Les créateurs peuvent Connecter depuis Connexions.",
     networksEnvHint:
-      "Identifiants de déploiement manquants. L’opérateur doit définir le Client ID/Secret officiel dans l’environnement serveur (jamais dans l’interface influenceur).",
+      "Identifiants de déploiement manquants. L’opérateur doit définir AYRSHARE_API_KEY dans l’environnement serveur (jamais dans l’interface créateur).",
     networksNeedsSetup: "À configurer",
     networksRedirectUri: "URI de redirection (à enregistrer exactement dans la console développeur)",
     networksRedirect: "URI de redirection (à coller exactement dans la console développeur)",
@@ -414,8 +414,13 @@ export const fr: MessageTree = {
   connections: {
     title: "Connexions",
     subtitle:
-      "Connectez chaque réseau séparément en un clic. Collez une clé API seulement pour les outils qui en ont besoin (OpenAI, etc.).",
+      "Connectez chaque réseau social en un clic. Collez une clé API seulement pour les outils qui en ont besoin (OpenAI, etc.).",
     loading: "Chargement des connexions",
+    tab: {
+      social: "Comptes sociaux",
+      aiMedia: "IA et média",
+      notifications: "Notifications",
+    },
     group: {
       social: "Réseaux sociaux",
       intelligence: "Intelligence",
@@ -452,7 +457,7 @@ export const fr: MessageTree = {
     platformNotReady:
       "Indisponible",
     platformNotReadyDetail:
-      "{provider} n’est pas encore disponible sur ce VoxLoom. L’opérateur de la plateforme doit configurer l’application développeur officielle pour cette installation — vous n’avez pas besoin de Client ID ni de Secret.",
+      "{provider} n’est pas encore disponible sur ce VoxLoom. L’opérateur doit activer les connexions sociales pour cette installation — vous n’avez pas besoin de Client ID ni de Secret.",
     platformSetupLink: "Diagnostics",
     platformNotifyLink: "Me prévenir quand c’est disponible",
     configure: "Ajouter une clé",
@@ -496,7 +501,7 @@ export const fr: MessageTree = {
       stale: "Obsolète",
     },
     beacon: {
-      tagline: "Une connexion. Tout votre univers social en un seul focus.",
+      tagline: "Votre univers digital. Une seule connexion.",
       connecting: "Connexion à {provider}…",
       testing: "Test de {provider}…",
     },

@@ -227,8 +227,22 @@ export interface ConnectionAction {
   ping_ms?: number | null;
   checked_at?: string | null;
   category?: HealthCategory | string | null;
-  /** When set, the UI must navigate here to finish provider OAuth consent. */
+  /** When set, open this URL (popup preferred) to finish Ayrshare / provider consent. */
   authorization_url?: string | null;
+  /** Local link-session id — poll until Connected after the popup returns. */
+  link_session_id?: string | null;
+}
+
+export interface LinkSessionStatus {
+  id: string;
+  platform: string;
+  status: string;
+  link_mode: string;
+  expires_at: string | null;
+  completed_at: string | null;
+  authorization_url?: string | null;
+  connection: Connection | null;
+  message: string;
 }
 
 export interface ConnectOptions {

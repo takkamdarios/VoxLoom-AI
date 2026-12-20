@@ -106,9 +106,14 @@ def test_ui_contract_every_path_called_by_web_exists_in_openapi():
         "/loomcircle/conversations/{}/events",
         "/connections",
         "/connections/{}/connect",
+        "/connections/sessions/{}",
+        "/connections/{}/link-session",
         "/connections/{}/test",
         "/connections/{}/refresh",
         "/connections/{}/disconnect",
+        "/connections/{}/verify",
+        "/connections/{}/sync",
+        "/connections/{}/reconnect",
         "/brand/vocabulary/check",
         "/overview",
     ):
@@ -229,22 +234,21 @@ def test_provider_contract_mock_lifecycle_and_live_blocker(ui, spec, monkeypatch
     elif spec.key in {"tiktok", "instagram", "facebook", "youtube"}:
         assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
         secret_canary = f"qa-canary-{uuid.uuid4().hex}"
-        for name in spec.live_env:
-            # Public client ids may appear in authorize URLs; keep secrets as the canary.
-            if name.endswith("_SECRET") or name.endswith("_SECRET".lower()):
-                monkeypatch.setenv(name, secret_canary)
-            else:
-                monkeypatch.setenv(name, f"qa-public-{spec.key}")
-        if "SECRET" not in "".join(spec.live_env):
-            monkeypatch.setenv(spec.live_env[-1], secret_canary)
+        monkeypatch.setenv("AYRSHARE_API_KEY", secret_canary)
         from app.config import get_settings
+        from unittest.mock import MagicMock, patch
 
         get_settings.cache_clear()
-        live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
+        fake = MagicMock()
+        fake.id = uuid.uuid4()
+        fake.session_url = "https://profile.ayrshare.com/?session=ayr_ls_ui"
+        with patch("app.routers.connections.start_link_session", return_value=fake):
+            live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
         assert live.status_code == 200, live.text
         body = live.json()
         assert body["authorization_url"] and body["connection"]["status"] == "connecting"
         assert body["connection"]["live_usable"] is False
+        assert body["link_session_id"] == str(fake.id)
         assert secret_canary not in live.text and secret_canary not in (body.get("authorization_url") or "")
         c.post(f"/connections/{body['connection']['id']}/disconnect", headers=h)
         get_settings.cache_clear()

@@ -41,6 +41,16 @@ from app.providers.oauth_flow import (
     revoke_token,
 )
 from app.services.alerts import safe_emit_alert
+from app.services.ayrshare.client import AyrshareAPIError, AyrshareNotConfiguredError, configured as ayrshare_configured
+from app.services.ayrshare.linking import (
+    disconnect_platform as ayrshare_disconnect_platform,
+    get_session as get_link_session,
+    start_link_session,
+    sync_platform_account,
+    verify_and_sync_session,
+)
+from app.services.ayrshare.platforms import PLATFORM_CAPABILITIES, is_ayrshare_social
+from app.services.ayrshare.profiles import require_profile_key
 from app.services.oauth import (
     PROVISIONAL_ACCOUNT_REF,
     cancel_pending_attempt,
@@ -131,8 +141,10 @@ class ConnectionActionOut(BaseModel):
     ping_ms: int | None = None
     checked_at: datetime | None = None
     category: str | None = None  # ok | auth_failure | timeout | rate_limit | network | stale
-    # Present when the operator must leave the app to finish provider consent.
+    # Present when the operator must leave the app to finish provider consent / Ayrshare link.
     authorization_url: str | None = None
+    # Local SocialLinkSession id — poll GET /connections/sessions/{id} after popup return.
+    link_session_id: uuid.UUID | None = None
 
 
 class ProviderCredentialsIn(BaseModel):
@@ -183,7 +195,8 @@ def _to_out(db: Session, workspace_id: uuid.UUID, spec, row: ConnectionAccount |
     availability, unavailable_reason = _availability(spec.key, adapter_ready, connectable)
     # Env var names for operator-level social apps are never sent to creators (see /operator/diagnostics).
     public_missing = [] if provider_creds.is_operator_provider(spec.key) else missing
-    redirect = _oauth_redirect_uri(spec.key) if spec.key in OAUTH_PROVIDERS else None
+    # Native OAuth redirect URIs are obsolete for social; Ayrshare Link Sessions replace them.
+    redirect = None
     if row is None:
         return ConnectionOut(
             id=None, workspace_id=workspace_id, provider_key=spec.key, group=spec.group, name=spec.name,
@@ -408,8 +421,9 @@ class OperatorProviderDiagnostic(BaseModel):
     configured: bool
     configured_via: str | None  # "environment" | null
     missing_env: list[str]  # env var NAMES only, never values
-    redirect_uri: str
-    redirect_uri_https: bool
+    redirect_uri: str | None = None
+    redirect_uri_https: bool = False
+    integration: str = "ayrshare"
 
 
 class OperatorDiagnosticsOut(BaseModel):
@@ -417,11 +431,15 @@ class OperatorDiagnosticsOut(BaseModel):
     providers: list[OperatorProviderDiagnostic]
     ayrshare_enabled: bool
     ayrshare_configured: bool
+    ayrshare_link_mode: str
+    ayrshare_authenticated: bool | None = None
+    ayrshare_message: str | None = None
+    public_origin: str | None = None
 
 
 @router.get("/operator/diagnostics", response_model=OperatorDiagnosticsOut)
 def operator_diagnostics(ctx=Depends(workspace_from_header)) -> OperatorDiagnosticsOut:
-    """Read-only operator view (redirect URIs + env status). Development only; 404 elsewhere.
+    """Read-only operator view (Ayrshare + WhatsApp env status). Development only; 404 elsewhere.
 
     Never returns secret values, and never exists in production deployments.
     """
@@ -432,12 +450,13 @@ def operator_diagnostics(ctx=Depends(workspace_from_header)) -> OperatorDiagnost
     assert_role(membership, OPERATOR_DIAGNOSTIC_ROLES)
     from app.providers import live_ayrshare
 
+    status = live_ayrshare.operator_status()
     providers: list[OperatorProviderDiagnostic] = []
     for spec in PROVIDERS:
         if not provider_creds.is_operator_provider(spec.key):
             continue
         missing = provider_creds.operator_missing_credentials(spec.key)
-        redirect = _oauth_redirect_uri(spec.key)
+        integration = "ayrshare" if is_ayrshare_social(spec.key) else "operator_env"
         providers.append(
             OperatorProviderDiagnostic(
                 provider_key=spec.key,
@@ -445,15 +464,20 @@ def operator_diagnostics(ctx=Depends(workspace_from_header)) -> OperatorDiagnost
                 configured=not missing,
                 configured_via="environment" if not missing else None,
                 missing_env=missing,
-                redirect_uri=redirect,
-                redirect_uri_https=redirect.lower().startswith("https://"),
+                redirect_uri=None,
+                redirect_uri_https=False,
+                integration=integration,
             )
         )
     return OperatorDiagnosticsOut(
         app_env=settings.app_env,
         providers=providers,
-        ayrshare_enabled=settings.ayrshare_enabled,
+        ayrshare_enabled=bool(settings.ayrshare_enabled),
         ayrshare_configured=live_ayrshare.credentials_present(),
+        ayrshare_link_mode=settings.ayrshare_link_mode,
+        ayrshare_authenticated=status.get("authenticated"),
+        ayrshare_message=status.get("message"),
+        public_origin=(settings.voxloom_public_origin or settings.public_web_url or None),
     )
 
 
@@ -581,6 +605,18 @@ def connect(
                     "message": f"A live {spec.name} adapter is not implemented yet. No connection was created.",
                 },
             )
+
+        # Centralized social path: Ayrshare Link Sessions (not native OAuth).
+        if is_ayrshare_social(provider_key):
+            return _connect_via_ayrshare(
+                db,
+                workspace_id=workspace.id,
+                user_id=membership.user_id,
+                provider_key=provider_key,
+                spec=spec,
+                qa_run_id=body.qa_run_id,
+            )
+
         requires_oauth = bool(getattr(live_adapter, "requires_oauth", False))
         if requires_oauth and provider_key not in OAUTH_PROVIDERS:
             raise HTTPException(
@@ -684,6 +720,304 @@ def connect(
 
 
 DENIED_ERRORS = frozenset({"access_denied", "user_cancelled_authorize", "user_denied", "cancelled", "canceled"})
+
+
+def _connect_via_ayrshare(
+    db: Session,
+    *,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    provider_key: str,
+    spec,
+    qa_run_id: str | None,
+) -> ConnectionActionOut:
+    """Provision workspace Ayrshare profile (if needed) and open a network-specific Link Session."""
+    if not ayrshare_configured():
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "BLOCKED_EXTERNAL",
+                "provider_key": provider_key,
+                "reason_code": provider_creds.REASON_OPERATOR_CONFIG_REQUIRED,
+                "message": f"{spec.name} isn’t available on this VoxLoom. No connection was created.",
+                "missing_credentials": [],
+            },
+        )
+
+    existing = (
+        db.query(ConnectionAccount)
+        .filter(
+            ConnectionAccount.workspace_id == workspace_id,
+            ConnectionAccount.provider_key == ProviderKey(provider_key),
+            ConnectionAccount.is_mock.is_(False),
+            ConnectionAccount.account_ref != LIVE_ACCOUNT_REF,
+        )
+        .order_by(ConnectionAccount.updated_at.desc())
+        .first()
+    )
+    # Legacy native-OAuth rows cannot be converted — force reconnect messaging via Ayrshare.
+    if existing and (existing.metadata_json or {}).get("oauth_provider") and not (
+        existing.metadata_json or {}
+    ).get("migrated_to_ayrshare"):
+        meta = dict(existing.metadata_json or {})
+        meta["requires_ayrshare_reconnect"] = True
+        existing.metadata_json = meta
+        if existing.status in LIVE_USABLE_STATUSES:
+            existing.status = ConnectionStatus.needs_permission
+            existing.last_error = "Reconnect through the updated social connection flow."
+
+    row = existing or _get_or_create_live_row(
+        db, workspace_id=workspace_id, provider_key=provider_key, display_name=spec.name
+    )
+    if existing is None:
+        row.qa_run_id = qa_run_id
+        row.is_mock = False
+        row.status = ConnectionStatus.connecting
+        row.metadata_json = {**(row.metadata_json or {}), "aggregator": "ayrshare"}
+
+    try:
+        session = start_link_session(
+            db,
+            workspace_id=workspace_id,
+            user_id=user_id,
+            platform=provider_key,
+            connection_account_id=row.id,
+        )
+    except AyrshareNotConfiguredError:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "BLOCKED_EXTERNAL",
+                "provider_key": provider_key,
+                "reason_code": provider_creds.REASON_OPERATOR_CONFIG_REQUIRED,
+                "message": f"{spec.name} isn’t available on this VoxLoom. No connection was created.",
+                "missing_credentials": [],
+            },
+        ) from None
+    except AyrshareAPIError as exc:
+        if existing is None and row.account_ref == LIVE_ACCOUNT_REF and row.status == ConnectionStatus.connecting:
+            db.delete(row)
+            db.flush()
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "PROVIDER_ERROR",
+                "provider_key": provider_key,
+                "message": "Unable to start the secure connection. Try again shortly.",
+                "reason_code": f"ayrshare:{exc.code}" if exc.code else "ayrshare_error",
+            },
+        ) from exc
+
+    result = AdapterResult(
+        ok=True,
+        status=ConnectionStatus.connecting,
+        mode=MODE_LIVE,
+        message=f"Open the secure link to connect your {spec.name} account.",
+        transitions=(ConnectionStatus.connecting.value,),
+        metadata={"aggregator": "ayrshare", "link_session_id": str(session.id)},
+    )
+    if existing is None:
+        _apply(row, result, is_connect=True)
+    db.commit()
+    db.refresh(row)
+    out = _action_out(db, workspace_id, row, result)
+    out.authorization_url = session.session_url
+    out.link_session_id = session.id
+    return out
+
+
+class LinkSessionOut(BaseModel):
+    id: uuid.UUID
+    platform: str
+    status: str
+    link_mode: str
+    expires_at: datetime | None
+    completed_at: datetime | None
+    authorization_url: str | None = None
+    connection: ConnectionOut | None = None
+    message: str
+
+
+@router.get("/sessions/{session_id}", response_model=LinkSessionOut)
+def get_connection_session(
+    session_id: uuid.UUID,
+    verify: bool = Query(False),
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> LinkSessionOut:
+    """Poll a Link Session. Pass verify=true after the popup returns to sync provider state."""
+    workspace, membership = ctx
+    assert_role(membership, MUTATE_ROLES)
+    session = get_link_session(db, workspace.id, session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Link session not found")
+
+    account = None
+    message = "Waiting for authorization."
+    if verify:
+        try:
+            session, account = verify_and_sync_session(db, workspace_id=workspace.id, session=session)
+            db.commit()
+            if account and account.status in LIVE_USABLE_STATUSES:
+                message = "Connected."
+                _emit_connection_alert(
+                    db, workspace.id, account, event="connected", ok=True, message=message
+                )
+            elif session.status.value == "expired":
+                message = "The authorization link expired. Start Connect again."
+            else:
+                message = "Authorization not finished yet."
+        except AyrshareAPIError:
+            db.rollback()
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "code": "PROVIDER_ERROR",
+                    "message": "Unable to verify the connection right now.",
+                },
+            ) from None
+    else:
+        if session.connection_account_id:
+            account = (
+                db.query(ConnectionAccount)
+                .filter(
+                    ConnectionAccount.id == session.connection_account_id,
+                    ConnectionAccount.workspace_id == workspace.id,
+                )
+                .first()
+            )
+
+    conn_out = None
+    if account is not None:
+        spec = PROVIDER_INDEX[session.platform]
+        conn_out = _to_out(db, workspace.id, spec, account)
+    elif session.platform in PROVIDER_INDEX:
+        row = (
+            db.query(ConnectionAccount)
+            .filter(
+                ConnectionAccount.workspace_id == workspace.id,
+                ConnectionAccount.provider_key == ProviderKey(session.platform),
+                ConnectionAccount.is_mock.is_(False),
+            )
+            .order_by(ConnectionAccount.updated_at.desc())
+            .first()
+        )
+        conn_out = _to_out(db, workspace.id, PROVIDER_INDEX[session.platform], row)
+
+    return LinkSessionOut(
+        id=session.id,
+        platform=session.platform,
+        status=session.status.value,
+        link_mode=session.link_mode,
+        expires_at=session.expires_at,
+        completed_at=session.completed_at,
+        authorization_url=session.session_url if session.status.value in {"pending", "opened"} else None,
+        connection=conn_out,
+        message=message,
+    )
+
+
+@router.post("/{provider_key}/link-session", response_model=ConnectionActionOut)
+def create_link_session_endpoint(
+    provider_key: str,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ConnectionActionOut:
+    """Explicit Link Session start (same behaviour as live Connect for social networks)."""
+    return connect(provider_key, ConnectIn(mode="live"), db, ctx)
+
+
+@router.post("/{connection_id}/verify", response_model=ConnectionActionOut)
+def verify_connection(
+    connection_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ConnectionActionOut:
+    workspace, membership = ctx
+    assert_role(membership, MUTATE_ROLES)
+    row = _get_account(db, workspace.id, connection_id)
+    if not is_ayrshare_social(row.provider_key.value):
+        raise HTTPException(status_code=422, detail="Verify is only for social accounts")
+    try:
+        profile, profile_key = require_profile_key(db, workspace.id)
+        account = sync_platform_account(
+            db,
+            workspace_id=workspace.id,
+            platform=row.provider_key.value,
+            profile=profile,
+            profile_key=profile_key,
+            connection_account_id=row.id,
+        )
+        db.commit()
+        db.refresh(row)
+    except (AyrshareAPIError, AyrshareNotConfiguredError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "PROVIDER_ERROR", "message": "Unable to verify the account."},
+        ) from exc
+    target = account or row
+    ok = target.status in LIVE_USABLE_STATUSES
+    result = AdapterResult(
+        ok=ok,
+        status=target.status,
+        mode=MODE_LIVE,
+        message="Account verified." if ok else "Account is not linked yet.",
+        capabilities=tuple(target.capabilities or ()),
+        verified=ok,
+        transitions=(target.status.value,),
+        metadata={"aggregator": "ayrshare"},
+    )
+    return _action_out(db, workspace.id, target, result)
+
+
+@router.post("/{connection_id}/sync", response_model=ConnectionActionOut)
+def sync_connection(
+    connection_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ConnectionActionOut:
+    return verify_connection(connection_id, db, ctx)
+
+
+@router.post("/{connection_id}/reconnect", response_model=ConnectionActionOut)
+def reconnect_connection(
+    connection_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ConnectionActionOut:
+    workspace, membership = ctx
+    assert_role(membership, MUTATE_ROLES)
+    row = _get_account(db, workspace.id, connection_id)
+    if not is_ayrshare_social(row.provider_key.value):
+        raise HTTPException(status_code=422, detail="Reconnect is only for social accounts")
+    return _connect_via_ayrshare(
+        db,
+        workspace_id=workspace.id,
+        user_id=membership.user_id,
+        provider_key=row.provider_key.value,
+        spec=PROVIDER_INDEX[row.provider_key.value],
+        qa_run_id=None,
+    )
+
+
+@router.get("/{connection_id}/capabilities")
+def connection_capabilities(
+    connection_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> dict[str, Any]:
+    workspace, _membership = ctx
+    row = _get_account(db, workspace.id, connection_id)
+    caps = list(row.capabilities or [])
+    if is_ayrshare_social(row.provider_key.value) and row.status in LIVE_USABLE_STATUSES:
+        caps = list(PLATFORM_CAPABILITIES.get(row.provider_key.value, caps))
+    return {
+        "connection_id": str(row.id),
+        "provider_key": row.provider_key.value,
+        "capabilities": caps,
+        "live_usable": row.status in LIVE_USABLE_STATUSES and not row.is_mock,
+        "aggregator": (row.metadata_json or {}).get("aggregator"),
+    }
 
 
 @router.get("/oauth/{provider_key}/callback")
@@ -921,8 +1255,44 @@ def test_connection(
     started = time.perf_counter()
     resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
     with provider_creds.bind_credentials(resolved):
-        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
-            result = _oauth_probe(db, row)
+        if not row.is_mock and is_ayrshare_social(row.provider_key.value):
+            try:
+                profile, profile_key = require_profile_key(db, workspace.id)
+                synced = sync_platform_account(
+                    db,
+                    workspace_id=workspace.id,
+                    platform=row.provider_key.value,
+                    profile=profile,
+                    profile_key=profile_key,
+                    connection_account_id=row.id,
+                )
+                if synced is not None:
+                    db.refresh(synced)
+                    row = synced
+                result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
+            except (AyrshareAPIError, AyrshareNotConfiguredError) as exc:
+                result = AdapterResult(
+                    ok=False,
+                    status=row.status,
+                    mode=MODE_LIVE,
+                    message="Unable to reach the social provider right now.",
+                    last_error=str(exc)[:200],
+                    transitions=(row.status.value,),
+                    metadata={"health_category": "network", "aggregator": "ayrshare"},
+                )
+        elif not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS and (
+            (row.metadata_json or {}).get("aggregator") != "ayrshare"
+        ):
+            # Legacy native OAuth residual — prefer reconnect via Ayrshare.
+            result = AdapterResult(
+                ok=False,
+                status=ConnectionStatus.needs_permission,
+                mode=MODE_LIVE,
+                message="Reconnect this account through the updated social connection flow.",
+                last_error="requires_ayrshare_reconnect",
+                transitions=(row.status.value, ConnectionStatus.needs_permission.value),
+                metadata={"health_category": "auth_failure", "requires_ayrshare_reconnect": True},
+            )
         else:
             result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
     ping_ms = max(0, math.ceil((time.perf_counter() - started) * 1000))
@@ -954,8 +1324,20 @@ def refresh_connection(
     row = _get_account(db, workspace.id, connection_id)
     resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
     with provider_creds.bind_credentials(resolved):
-        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
-            result = _oauth_probe(db, row)
+        if not row.is_mock and is_ayrshare_social(row.provider_key.value):
+            return verify_connection(connection_id, db, ctx)
+        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS and (
+            (row.metadata_json or {}).get("aggregator") != "ayrshare"
+        ):
+            result = AdapterResult(
+                ok=False,
+                status=ConnectionStatus.needs_permission,
+                mode=MODE_LIVE,
+                message="Reconnect this account through the updated social connection flow.",
+                last_error="requires_ayrshare_reconnect",
+                transitions=(row.status.value,),
+                metadata={"requires_ayrshare_reconnect": True},
+            )
         else:
             result = _adapter_for(row).refresh(_snapshot(row))
     _apply(row, result)
@@ -975,7 +1357,18 @@ def disconnect_connection(
     row = _get_account(db, workspace.id, connection_id)
     resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
     with provider_creds.bind_credentials(resolved):
-        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+        if not row.is_mock and is_ayrshare_social(row.provider_key.value):
+            try:
+                ayrshare_disconnect_platform(
+                    db,
+                    workspace_id=workspace.id,
+                    platform=row.provider_key.value,
+                    connection=row,
+                )
+            except AyrshareAPIError:
+                pass  # local disconnect still proceeds
+            result = _adapter_for(row).disconnect(_snapshot(row))
+        elif not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
             secret = token_vault.load_secret(db, row.id)
             if secret and secret.get("access_token"):
                 try:
@@ -983,7 +1376,9 @@ def disconnect_connection(
                 except Exception:  # noqa: BLE001 — best-effort revoke
                     pass
             token_vault.clear_secret(db, row.id)
-        result = _adapter_for(row).disconnect(_snapshot(row))
+            result = _adapter_for(row).disconnect(_snapshot(row))
+        else:
+            result = _adapter_for(row).disconnect(_snapshot(row))
     _apply(row, result)
     row.profile_url = None
     row.granted_scopes = None

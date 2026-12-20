@@ -24,6 +24,7 @@ from app.agents.registry import AGENTS
 from app.db import Base, get_db
 from app.main import app
 from app.models.agent import AgentDefinition
+from app.models.ayrshare import AyrshareWebhookEvent, SocialLinkSession, SocialProviderProfile  # noqa: F401
 from app.models.oauth import ConnectionSecret, OAuthAuthorizationAttempt, OAuthState  # noqa: F401 — register metadata
 from app.models.notification_preference import NotificationChannelPreference  # noqa: F401
 from app.models.provider_credential import WorkspaceProviderCredential  # noqa: F401

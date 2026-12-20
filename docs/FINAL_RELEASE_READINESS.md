@@ -53,7 +53,7 @@ Do not treat skipped `BLOCKED_EXTERNAL` / `NOT_IMPLEMENTED` matrix rows as green
 |-------------|--------|
 | In-app notifications Connect | Verified previously (live) |
 | TikTok / Instagram / Facebook / YouTube | Code path ready; **blocked** until operator apps + HTTPS callbacks + provider approvals |
-| Ayrshare | Stub only; no paid calls unless `AYRSHARE_ENABLED=true` + key |
+| Ayrshare | Central social path (Link Sessions); live linking needs `AYRSHARE_API_KEY` |
 | OpenAI LoomCircle replies | Runs when `OPENAI_API_KEY` or workspace BYOK present |
 | WhatsApp send | Gated; preferences API only in this slice |
 

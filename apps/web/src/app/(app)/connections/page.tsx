@@ -28,6 +28,13 @@ import type { Connection, ConnectionAction } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
 
 const GROUPS = ["social", "intelligence", "media", "notifications"] as const;
+type ConnTab = "social" | "ai_media" | "notifications";
+
+const TAB_GROUPS: Record<ConnTab, readonly string[]> = {
+  social: ["social"],
+  ai_media: ["intelligence", "media"],
+  notifications: ["notifications"],
+};
 
 type Notice = { tone: "ok" | "warn" | "error"; text: string };
 type Translate = ReturnType<typeof useT>;
@@ -105,6 +112,7 @@ function ConnectionsPanel() {
   const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<ConnTab>("social");
   // AUD-10: key UI state by account id (or provider for never-connected catalog rows).
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
@@ -149,6 +157,47 @@ function ConnectionsPanel() {
 
   const stateKey = (c: Connection) => c.id ?? `catalog:${c.provider_key}`;
 
+  const pollLinkSession = useCallback(
+    async (sessionId: string, provider: Connection, key: string) => {
+      const deadline = Date.now() + 3 * 60_000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 2500));
+        try {
+          const session = await api.connectionsGetSession(sessionId, true);
+          if (session.connection) {
+            const nextKey = stateKey(session.connection);
+            setOverrides((o) => ({ ...o, [nextKey]: session.connection!, [key]: session.connection! }));
+          }
+          if (session.status === "completed" && session.connection && isLiveConnected(session.connection)) {
+            setNotices((n) => ({
+              ...n,
+              [key]: {
+                tone: "ok",
+                text: t("connections.actionOk", { provider: provider.name, message: session.message }),
+              },
+            }));
+            void reload();
+            return;
+          }
+          if (session.status === "expired" || session.status === "failed" || session.status === "cancelled") {
+            setNotices((n) => ({
+              ...n,
+              [key]: { tone: "warn", text: session.message || t("connections.requestFailed") },
+            }));
+            return;
+          }
+        } catch {
+          // Keep polling until deadline; transient network blips are expected during auth.
+        }
+      }
+      setNotices((n) => ({
+        ...n,
+        [key]: { tone: "warn", text: t("connections.oauthError", { provider: provider.name, reason: "timed out" }) },
+      }));
+    },
+    [reload, t],
+  );
+
   const run = useCallback(
     async (provider: Connection, action: string, fn: () => Promise<ConnectionAction>) => {
       const key = stateKey(provider);
@@ -156,8 +205,35 @@ function ConnectionsPanel() {
       try {
         const res = await fn();
         if (res.authorization_url) {
-          // Leave the app for provider consent; beacon stays until navigation unloads.
-          window.location.assign(res.authorization_url);
+          const popup = window.open(
+            "about:blank",
+            "voxloom-social-connect",
+            "popup,width=600,height=780",
+          );
+          if (popup) {
+            try {
+              popup.location.replace(res.authorization_url);
+            } catch {
+              window.location.assign(res.authorization_url);
+              return;
+            }
+          } else {
+            window.location.assign(res.authorization_url);
+            return;
+          }
+          if (res.link_session_id) {
+            setNotices((n) => ({
+              ...n,
+              [key]: {
+                tone: "ok",
+                text: t("connections.actionOk", {
+                  provider: provider.name,
+                  message: t("connections.beacon.connecting", { provider: provider.name }),
+                }),
+              },
+            }));
+            await pollLinkSession(res.link_session_id, provider, key);
+          }
           return;
         }
         const nextKey = stateKey(res.connection);
@@ -193,7 +269,7 @@ function ConnectionsPanel() {
         setBusy(null);
       }
     },
-    [t],
+    [pollLinkSession, t],
   );
 
   const beacon = useMemo(() => {
@@ -214,14 +290,44 @@ function ConnectionsPanel() {
   // One card per provider: the API returns a virtual (id = null) row for never-connected catalog rows.
   const rows = data.map((c) => overrides[stateKey(c)] ?? overrides[`catalog:${c.provider_key}`] ?? c);
 
+  const tabItems = rows.filter((c) => TAB_GROUPS[tab].includes(c.group));
+
   return (
     <>
       <ConnectingBeacon busy={beacon !== null} tagline={t("connections.beacon.tagline")} label={beacon?.label ?? ""} />
       <PageHeader title={t("connections.title")} description={t("connections.subtitle")} />
 
-      <div className="space-y-10">
-        {GROUPS.map((group) => {
-          const items = rows.filter((c) => c.group === group);
+      <div
+        role="tablist"
+        aria-label={t("connections.title")}
+        className="mb-8 flex flex-wrap gap-2 border-b border-border pb-3"
+      >
+        {(
+          [
+            ["social", "connections.tab.social"],
+            ["ai_media", "connections.tab.aiMedia"],
+            ["notifications", "connections.tab.notifications"],
+          ] as const
+        ).map(([id, labelKey]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={clsx(
+              "rounded-lg px-4 py-2 text-sm font-medium transition",
+              tab === id ? "bg-fg text-bg" : "text-muted hover:bg-bg/80 hover:text-fg",
+            )}
+            onClick={() => setTab(id)}
+          >
+            {t(labelKey)}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-10" role="tabpanel">
+        {GROUPS.filter((group) => TAB_GROUPS[tab].includes(group)).map((group) => {
+          const items = tabItems.filter((c) => c.group === group);
           if (items.length === 0) return null;
           return (
             <section key={group} aria-labelledby={`conn-${group}`}>

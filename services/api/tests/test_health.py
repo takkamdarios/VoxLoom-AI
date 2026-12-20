@@ -6,7 +6,7 @@ def test_health(client):
     assert data["app"] == "VoxLoom AI"
     assert data["external_writes_enabled"] is False
     assert data["version"] == "0.2.0"
-    assert data["api_contract_version"] == "2026-12-20"
+    assert data["api_contract_version"] == "2026-12-20-ayrshare"
     assert data["build_revision"]
 
 

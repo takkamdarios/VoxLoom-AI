@@ -73,16 +73,16 @@ class ProviderAdapter(Protocol):
 
 
 PROVIDERS: tuple[ProviderSpec, ...] = (
-    # Social
-    ProviderSpec("tiktok", "TikTok", "social", ("analytics_read", "comments_read"),
-                 ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"),
-                 "One-click Connect with your TikTok account."),
-    ProviderSpec("instagram", "Instagram", "social", ("insights_read", "comments_read"),
-                 ("INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"), "One-click Connect with your Instagram account."),
-    ProviderSpec("facebook", "Facebook", "social", ("page_insights_read", "comments_read"),
-                 ("META_APP_ID", "META_APP_SECRET"), "One-click Connect with your Facebook Page."),
-    ProviderSpec("youtube", "YouTube", "social", ("analytics_read", "comments_read"),
-                 ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"), "One-click Connect with your YouTube channel."),
+    # Social — Ayrshare (operator API key). Creators never enter Client ID/Secret.
+    ProviderSpec("tiktok", "TikTok", "social", ("analytics_read", "comments_read", "publish", "schedule"),
+                 ("AYRSHARE_API_KEY",),
+                 "Connect your TikTok account securely."),
+    ProviderSpec("instagram", "Instagram", "social", ("insights_read", "comments_read", "publish", "schedule"),
+                 ("AYRSHARE_API_KEY",), "Connect your Instagram account securely."),
+    ProviderSpec("facebook", "Facebook", "social", ("page_insights_read", "comments_read", "publish", "schedule"),
+                 ("AYRSHARE_API_KEY",), "Connect your Facebook Page securely."),
+    ProviderSpec("youtube", "YouTube", "social", ("analytics_read", "comments_read", "publish", "schedule"),
+                 ("AYRSHARE_API_KEY",), "Connect your YouTube channel securely."),
     # Intelligence
     ProviderSpec("openai", "OpenAI", "intelligence", ("text_generation", "embeddings"),
                  ("OPENAI_API_KEY",), "Paste your OpenAI API key."),

@@ -384,18 +384,18 @@ export const en = {
     membersDesc: "Member invitations and role changes aren't enabled for this workspace yet.",
     networksTitle: "Social network status",
     networksHelp:
-      "Official developer apps are configured by the VoxLoom deployment operator (environment / secret manager). Creators only click Connect — they never paste Client IDs or secrets.",
+      "Social networks connect through the platform social service. Creators only click Connect — they never paste Client IDs or secrets.",
     networksOperatorNote:
-      "This page is diagnostic only. Set TIKTOK_*, INSTAGRAM_*, META_*, and GOOGLE_/YOUTUBE_* in the server environment, register the redirect URI below with each provider, then creators can Connect.",
+      "This page is diagnostic only. Operators set AYRSHARE_API_KEY (and VOXLOOM_PUBLIC_ORIGIN) in the server environment, then creators can Connect each network.",
     networksCreatorNote:
       "Influencers never configure developer apps. When a network shows Ready, open Connections and click Connect.",
     networksDenied: "Social network diagnostics are available from Settings.",
     networksReady: "Ready",
     networksConfigured: "Operator configured",
     networksMissingEnv: "Operator config required",
-    networksReadyDetail: "{provider} credentials are present on this install. Creators can Connect from Connections.",
+    networksReadyDetail: "{provider} is ready on this install. Creators can Connect from Connections.",
     networksEnvHint:
-      "Missing deployment credentials. The operator must set the official app Client ID/Secret in the server environment (never in the influencer UI).",
+      "Missing deployment credentials. The operator must set AYRSHARE_API_KEY in the server environment (never in the creator UI).",
     networksNeedsSetup: "Needs setup",
     networksRedirectUri: "Redirect URI (register exactly in the developer console)",
     networksRedirect: "Redirect URI (paste exactly in the developer console)",
@@ -411,8 +411,13 @@ export const en = {
   connections: {
     title: "Connections",
     subtitle:
-      "Connect each network separately with one click. Paste an API key only for tools that need one (OpenAI, etc.).",
+      "Connect each social network with one click. Paste an API key only for tools that need one (OpenAI, etc.).",
     loading: "Loading connections",
+    tab: {
+      social: "Social accounts",
+      aiMedia: "AI and media",
+      notifications: "Notifications",
+    },
     group: {
       social: "Social",
       intelligence: "Intelligence",
@@ -449,7 +454,7 @@ export const en = {
     platformNotReady:
       "Unavailable",
     platformNotReadyDetail:
-      "{provider} isn’t available on this VoxLoom yet. The platform operator must configure the official developer application for this install — you don’t need a Client ID or Secret.",
+      "{provider} isn’t available on this VoxLoom yet. The platform operator must enable social connections for this install — you don’t need a Client ID or Secret.",
     platformSetupLink: "Diagnostics",
     platformNotifyLink: "Notify me when available",
     configure: "Add key",
@@ -493,7 +498,7 @@ export const en = {
       stale: "Stale",
     },
     beacon: {
-      tagline: "One connection. Your entire social world in focus.",
+      tagline: "Your digital world. One powerful connection.",
       connecting: "Connecting {provider}…",
       testing: "Testing {provider}…",
     },

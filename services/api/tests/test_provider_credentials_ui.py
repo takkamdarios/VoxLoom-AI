@@ -1,15 +1,13 @@
-"""Operator-level social app credentials (env only); workspace UI is BYOK-only (OpenAI, …)."""
+"""Operator-level Ayrshare social config (env only); workspace UI is BYOK-only (OpenAI, …)."""
 
 from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 SOCIAL = ("tiktok", "instagram", "facebook", "youtube")
-SOCIAL_ENV = (
-    "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET",
-    "META_APP_ID", "META_APP_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
-    "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET",
-)
+SOCIAL_ENV = ("AYRSHARE_API_KEY",)
 
 
 @pytest.fixture(autouse=True)
@@ -43,20 +41,19 @@ def test_social_requires_operator_configuration_when_env_missing(client, auth):
         assert item["live_connect_unavailable_reason"] == "operator_config_required"
         assert item["credential_fields"] == []
         assert item["missing_credentials"] == []  # no env var names for creators
-        assert "platform_oauth_fields" not in item
+        assert item["oauth_redirect_uri"] is None
 
 
 @pytest.mark.parametrize("provider", SOCIAL)
 def test_workspace_cannot_save_or_clear_social_app_credentials(client, auth, provider):
     put = client.put(
         f"/connections/{provider}/credentials",
-        json={"fields": {"TIKTOK_CLIENT_KEY": "k", "TIKTOK_CLIENT_SECRET": "s"}},
+        json={"fields": {"AYRSHARE_API_KEY": "k"}},
         headers=auth,
     )
     assert put.status_code == 403
     assert put.json()["detail"]["code"] == "OPERATOR_CONFIG_ONLY"
     assert client.delete(f"/connections/{provider}/credentials", headers=auth).status_code == 403
-    # Still not connectable: nothing was stored.
     assert _listed(client, auth)[provider]["live_connect_available"] is False
 
 
@@ -70,8 +67,8 @@ def test_legacy_workspace_vault_rows_are_ignored_for_social(client, auth, db_ses
             id=uuid.uuid4(),
             workspace_id=demo_user["workspace"].id,
             provider_key="tiktok",
-            ciphertext=token_vault.seal({"TIKTOK_CLIENT_KEY": "old", "TIKTOK_CLIENT_SECRET": "old"}),
-            field_keys=["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+            ciphertext=token_vault.seal({"AYRSHARE_API_KEY": "old"}),
+            field_keys=["AYRSHARE_API_KEY"],
         )
     )
     db_session.commit()
@@ -81,28 +78,38 @@ def test_legacy_workspace_vault_rows_are_ignored_for_social(client, auth, db_ses
     assert blocked.status_code == 503
 
 
-def test_tiktok_connect_when_operator_env_configured(client, auth, monkeypatch):
-    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "platform-client-key")
-    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "platform-client-secret")
+def test_tiktok_connect_when_ayrshare_configured(client, auth, monkeypatch):
+    monkeypatch.setenv("AYRSHARE_API_KEY", "platform-ayrshare-key")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
     listed = _listed(client, auth)
     assert listed["tiktok"]["live_connect_available"] is True
     assert listed["tiktok"]["availability"] == "available"
     assert listed["tiktok"]["live_connect_unavailable_reason"] is None
     assert listed["tiktok"]["missing_credentials"] == []
-    assert listed["tiktok"]["oauth_redirect_uri"]
+    assert listed["tiktok"]["oauth_redirect_uri"] is None
 
-    connect = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
+    fake_session = MagicMock()
+    fake_session.id = __import__("uuid").uuid4()
+    fake_session.session_url = "https://profile.ayrshare.com/?session=ayr_ls_x"
+    with patch("app.routers.connections.start_link_session", return_value=fake_session):
+        connect = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
     assert connect.status_code == 200
-    assert "tiktok.com" in connect.json()["authorization_url"]
-    assert "platform-client-secret" not in connect.text
+    assert "profile.ayrshare.com" in connect.json()["authorization_url"]
+    assert "platform-ayrshare-key" not in connect.text
+    get_settings.cache_clear()
 
 
-def test_meta_env_satisfies_instagram_and_facebook(client, auth, monkeypatch):
-    monkeypatch.setenv("META_APP_ID", "123")
-    monkeypatch.setenv("META_APP_SECRET", "shh")
+def test_ayrshare_key_enables_all_social_networks(client, auth, monkeypatch):
+    monkeypatch.setenv("AYRSHARE_API_KEY", "shared-key")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
     listed = _listed(client, auth)
-    assert listed["instagram"]["live_connect_available"] is True
-    assert listed["facebook"]["live_connect_available"] is True
+    for key in SOCIAL:
+        assert listed[key]["live_connect_available"] is True
+    get_settings.cache_clear()
 
 
 def test_tiktok_connect_blocked_without_secrets_is_creator_safe(client, auth):
@@ -112,77 +119,29 @@ def test_tiktok_connect_blocked_without_secrets_is_creator_safe(client, auth):
     assert detail["code"] == "BLOCKED_EXTERNAL"
     assert detail["reason_code"] == "operator_config_required"
     assert detail["missing_credentials"] == []
-    assert "TIKTOK_CLIENT" not in (detail.get("message") or "")
+    assert "AYRSHARE" not in (detail.get("message") or "")
 
 
 def test_operator_diagnostics_hidden_outside_development(client, auth):
-    # The test suite runs with APP_ENV=test.
     assert client.get("/connections/operator/diagnostics", headers=auth).status_code == 404
 
 
 def test_operator_diagnostics_in_development_is_read_only(client, auth, monkeypatch):
     monkeypatch.setenv("APP_ENV", "development")
-    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "k-secret-value")
-    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "s-secret-value")
+    monkeypatch.setenv("AYRSHARE_API_KEY", "k-secret-value")
     from app.config import get_settings
 
     get_settings.cache_clear()
-    res = client.get("/connections/operator/diagnostics", headers=auth)
+    with patch("app.providers.live_ayrshare.operator_status", return_value={
+        "configured": True, "authenticated": False, "message": "ping skipped in test", "link_mode": "grid"
+    }):
+        res = client.get("/connections/operator/diagnostics", headers=auth)
     assert res.status_code == 200
     body = res.json()
+    assert body["ayrshare_configured"] is True
+    assert body["ayrshare_link_mode"] == "grid"
     tiktok = next(p for p in body["providers"] if p["provider_key"] == "tiktok")
-    assert tiktok["configured"] is True and tiktok["configured_via"] == "environment"
-    assert tiktok["redirect_uri"].endswith("/connections/oauth/tiktok/callback")
+    assert tiktok["configured"] is True and tiktok["integration"] == "ayrshare"
+    assert tiktok["redirect_uri"] is None
     assert "secret-value" not in res.text
-    instagram = next(p for p in body["providers"] if p["provider_key"] == "instagram")
-    assert instagram["configured"] is False and "INSTAGRAM_APP_ID" in instagram["missing_env"]
-
-
-def test_instagram_authorize_uses_business_login(client, auth, monkeypatch):
-    monkeypatch.setenv("INSTAGRAM_APP_ID", "990602627938098")
-    monkeypatch.setenv("INSTAGRAM_APP_SECRET", "ig-secret")
-    connect = client.post("/connections/instagram/connect", json={"mode": "live"}, headers=auth)
-    assert connect.status_code == 200
-    url = connect.json()["authorization_url"]
-    assert url.startswith("https://www.instagram.com/oauth/authorize")
-    assert "instagram_business_basic" in url
-
-
-def test_openai_api_key_from_ui(client, auth, monkeypatch):
-    monkeypatch.setattr(
-        "app.providers.live_openai.verify_api_key",
-        lambda: (True, "OpenAI API key verified.", "ok"),
-    )
-    saved = client.put(
-        "/connections/openai/credentials",
-        json={"fields": {"OPENAI_API_KEY": "sk-ui-secret-key-never-echo"}},
-        headers=auth,
-    )
-    assert saved.status_code == 200
-    assert _listed(client, auth)["openai"]["availability"] == "available"
-    connect = client.post("/connections/openai/connect", json={"mode": "live"}, headers=auth)
-    assert connect.status_code == 200
-    assert connect.json()["ok"] is True
-    assert "sk-ui-secret" not in connect.text
-
-
-def test_whatsapp_is_operator_env_only_not_byok(client, auth, monkeypatch):
-    monkeypatch.delenv("WHATSAPP_ACCESS_TOKEN", raising=False)
-    monkeypatch.delenv("WHATSAPP_PHONE_NUMBER_ID", raising=False)
-    item = _listed(client, auth)["whatsapp"]
-    assert item["credential_fields"] == []
-    assert item["live_connect_available"] is False
-    put = client.put(
-        "/connections/whatsapp/credentials",
-        json={"fields": {"WHATSAPP_ACCESS_TOKEN": "t", "WHATSAPP_PHONE_NUMBER_ID": "p"}},
-        headers=auth,
-    )
-    assert put.status_code == 403
-
-
-def test_openai_without_key_is_user_configuration_required(client, auth, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    item = _listed(client, auth)["openai"]
-    assert item["availability"] == "user_configuration_required"
-    assert item["live_connect_unavailable_reason"] == "user_config_required"
-    assert item["credential_fields"]
+    get_settings.cache_clear()

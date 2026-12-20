@@ -18,7 +18,20 @@ load_dotenv(_ENV_FILE, override=False)
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.routers import agents, alerts, auth, brand, connections, metrics, notifications, permissions, war_room, workspaces
+from app.routers import (
+    agents,
+    alerts,
+    auth,
+    brand,
+    connections,
+    metrics,
+    notifications,
+    permissions,
+    social,
+    war_room,
+    webhooks,
+    workspaces,
+)
 from app.schemas import HealthOut, ReadyOut
 
 settings = get_settings()
@@ -120,6 +133,8 @@ app.include_router(agents.router)
 app.include_router(brand.router)
 app.include_router(metrics.router)
 app.include_router(connections.router)
+app.include_router(social.router)
+app.include_router(webhooks.router)
 app.include_router(war_room.loomcircle_router)  # canonical: /loomcircle/*
 app.include_router(war_room.router)  # compatibility alias: /war-room/* (same handlers)
 app.include_router(permissions.router)

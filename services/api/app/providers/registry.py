@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from app.providers.base import PROVIDER_INDEX, ProviderAdapter, ProviderSpec
+from app.providers.live_ayrshare_social import AyrshareSocialAdapter
 from app.providers.live_in_app import InAppLiveAdapter
-from app.providers.live_meta import FacebookLiveAdapter, InstagramLiveAdapter
 from app.providers.live_openai import OpenAILiveAdapter
-from app.providers.live_tiktok import TikTokLiveAdapter
 from app.providers.live_tools import (
     ChatGPTLiveAdapter,
     EmailLiveAdapter,
@@ -15,7 +14,6 @@ from app.providers.live_tools import (
     RunwayLiveAdapter,
     WhatsAppLiveAdapter,
 )
-from app.providers.live_youtube import YouTubeLiveAdapter
 from app.providers.mock import MockProviderAdapter
 from app.services import provider_creds
 
@@ -24,12 +22,14 @@ _MOCK = MockProviderAdapter()
 # Mock adapters cover every catalog key for QA / explicit mode=mock.
 _MOCK_ADAPTERS: dict[str, ProviderAdapter] = {key: _MOCK for key in PROVIDER_INDEX}
 
-# Live adapters for every catalog provider (honest ChatGPT partner gate included).
+_AYRSHARE_SOCIAL = AyrshareSocialAdapter()
+
+# Live adapters — social networks go through Ayrshare Link Sessions (not native OAuth).
 _LIVE_ADAPTERS: dict[str, ProviderAdapter] = {
-    "tiktok": TikTokLiveAdapter(),
-    "instagram": InstagramLiveAdapter(),
-    "facebook": FacebookLiveAdapter(),
-    "youtube": YouTubeLiveAdapter(),
+    "tiktok": _AYRSHARE_SOCIAL,
+    "instagram": _AYRSHARE_SOCIAL,
+    "facebook": _AYRSHARE_SOCIAL,
+    "youtube": _AYRSHARE_SOCIAL,
     "openai": OpenAILiveAdapter(),
     "chatgpt": ChatGPTLiveAdapter(),
     "local_ai": LocalAILiveAdapter(),

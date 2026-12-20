@@ -2,9 +2,8 @@
 
 Two tiers (see docs/SOCIAL_INTEGRATIONS.md):
 
-* **Operator tier** — TikTok / Instagram / Facebook / YouTube OAuth app credentials. These belong to the
-  deployment operator and come from process env / a secret manager ONLY. The workspace vault is never
-  read or written for them, and no product UI collects them.
+* **Operator tier** — Ayrshare API key (social networks) and WhatsApp Business sender. Belong to the
+  deployment operator (env / secret manager ONLY). Creators never enter Client ID/Secret for social.
 * **BYOK tier** — OpenAI, Runway, SMTP, … keys a workspace may store (encrypted) from Connections.
 """
 
@@ -79,10 +78,11 @@ PROVIDER_FIELDS: dict[str, tuple[CredField, ...]] = {
     "in_app": (),
 }
 
-# Social OAuth client apps — operator env / secret manager only.
+# Social platforms via Ayrshare — operator AYRSHARE_API_KEY only (legacy name kept for imports).
 OAUTH_PLATFORM_PROVIDERS = frozenset({"tiktok", "instagram", "facebook", "youtube"})
-# Operator env only — creators configure delivery via notification preferences (phone), not BYOK tokens.
-OPERATOR_ENV_PROVIDERS = OAUTH_PLATFORM_PROVIDERS | frozenset({"whatsapp"})
+AYRSHARE_SOCIAL_PROVIDERS = OAUTH_PLATFORM_PROVIDERS
+# Operator env only — creators configure WhatsApp delivery via notification preferences (phone).
+OPERATOR_ENV_PROVIDERS = AYRSHARE_SOCIAL_PROVIDERS | frozenset({"whatsapp"})
 
 
 def is_operator_provider(provider_key: str) -> bool:

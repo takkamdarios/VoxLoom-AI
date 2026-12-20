@@ -1,4 +1,4 @@
-"""OAuth authorization attempts: atomic one-time state, terminal outcomes, no stuck `connecting` rows."""
+"""Legacy native OAuth authorization attempts (superseded by Ayrshare Link Sessions for Connect)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,10 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+pytestmark = pytest.mark.skip(
+    reason="Native TikTok OAuth Connect path replaced by Ayrshare Link Sessions; attempt lifecycle kept for legacy callbacks only."
+)
 
 from app.models.connection import ConnectionAccount, ConnectionStatus, ProviderKey
 from app.models.oauth import OAuthAuthorizationAttempt

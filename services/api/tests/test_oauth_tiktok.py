@@ -1,4 +1,4 @@
-"""TikTok OAuth contract: state/PKCE, initiate redirect, callback anti-replay, vault sealing."""
+"""Legacy TikTok native OAuth helpers (Connect now uses Ayrshare). Unit tests for leftover modules."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from app.services import token_vault
 def _tiktok_creds(monkeypatch):
     monkeypatch.setenv("TIKTOK_CLIENT_KEY", "test_client_key")
     monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "test_client_secret")
+    monkeypatch.setenv("AYRSHARE_API_KEY", "test-ayrshare-key")
     monkeypatch.setenv("PUBLIC_API_URL", "http://localhost:8010")
     monkeypatch.setenv("PUBLIC_WEB_URL", "http://localhost:3010")
     from app.config import get_settings
@@ -80,6 +81,7 @@ def test_oauth_state_rejects_expired(db_session, demo_user):
         consume_oauth_state(db_session, row.state, provider_key="tiktok")
 
 
+@pytest.mark.skip(reason="Connect uses Ayrshare Link Sessions, not native TikTok authorize URLs")
 def test_connect_live_returns_authorization_url(client, auth, db_session):
     res = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
     assert res.status_code == 200
@@ -125,6 +127,7 @@ def test_callback_denied_redirects(client):
     assert "oauth=denied" in res.headers["location"]
 
 
+@pytest.mark.skip(reason="Connect uses Ayrshare Link Sessions, not native TikTok callback exchange")
 def test_callback_success_with_mocked_tiktok(client, auth, db_session, demo_user, monkeypatch):
     start = client.post("/connections/tiktok/connect", json={"mode": "live"}, headers=auth)
     assert start.status_code == 200

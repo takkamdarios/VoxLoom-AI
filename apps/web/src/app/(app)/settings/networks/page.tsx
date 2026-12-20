@@ -12,8 +12,8 @@ import type { Connection } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
 
 /**
- * Read-only operator diagnostics: redirect URIs + whether this deploy has env credentials.
- * Client ID / secrets are never collected here — they belong in the deployment environment.
+ * Read-only operator diagnostics: whether Ayrshare is configured for social Connect.
+ * Creators never enter Client ID / secrets — AYRSHARE_API_KEY is deployment-only.
  */
 export default function NetworksDiagnosticsPage() {
   const t = useT();
@@ -47,7 +47,6 @@ export default function NetworksDiagnosticsPage() {
 function NetworkStatusCard({ conn }: { conn: Connection }) {
   const t = useT();
   const ready = Boolean(conn.live_connect_available);
-  const redirect = conn.oauth_redirect_uri;
 
   return (
     <Card as="section" className="p-5">
@@ -61,14 +60,14 @@ function NetworkStatusCard({ conn }: { conn: Connection }) {
             </Badge>
           </div>
           <p className="text-sm text-muted">
-            {ready ? t("settings.networksReadyDetail", { provider: conn.name }) : t("settings.networksEnvHint")}
+            {ready
+              ? t("settings.networksReadyDetail", { provider: conn.name })
+              : t("settings.networksEnvHint")}
           </p>
-          {redirect && (
-            <div>
-              <p className="text-xs font-medium text-muted">{t("settings.networksRedirectUri")}</p>
-              <code className="mt-1 block break-all rounded-lg bg-bg/60 px-2.5 py-1.5 text-xs text-fg">{redirect}</code>
-            </div>
-          )}
+          <p className="text-xs text-muted">
+            Social linking is provided through the platform social connection service. Operators
+            configure the API key in the server environment — never in this UI.
+          </p>
         </div>
       </div>
     </Card>

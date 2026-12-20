@@ -4,6 +4,7 @@ import type {
   ConnectOptions,
   Connection,
   ConnectionAction,
+  LinkSessionStatus,
   ProviderCredentialsResult,
   CreatorProfile,
   CreatorProfileInput,
@@ -222,6 +223,22 @@ export const api = {
       body: { mode: opts.mode ?? "live", ...(opts.simulate ? { simulate: opts.simulate } : {}) },
       workspaceId,
     }),
+  connectionsLinkSession: (providerKey: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(providerKey)}/link-session`, {
+      method: "POST",
+      workspaceId,
+    }),
+  connectionsGetSession: (sessionId: string, verify = false, workspaceId?: string) =>
+    apiFetch<LinkSessionStatus>(
+      `/connections/sessions/${encodeURIComponent(sessionId)}` + (verify ? "?verify=true" : ""),
+      { workspaceId },
+    ),
+  connectionsVerify: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/verify`, { method: "POST", workspaceId }),
+  connectionsSync: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/sync`, { method: "POST", workspaceId }),
+  connectionsReconnect: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/reconnect`, { method: "POST", workspaceId }),
   connectionsTest: (id: string, workspaceId?: string) =>
     apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/test`, { method: "POST", workspaceId }),
   connectionsRefresh: (id: string, workspaceId?: string) =>

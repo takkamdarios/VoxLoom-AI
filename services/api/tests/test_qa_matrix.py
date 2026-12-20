@@ -458,10 +458,10 @@ def test_A01_fresh_install_and_migration_integrity():
 
     infos = _migration_info()
     revs = {i["revision"]: i for i in infos}
-    assert list(revs) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
-    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
+    assert list(revs) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010"]
+    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
     heads = set(revs) - {i["down"] for i in infos}
-    assert heads == {"0009"}
+    assert heads == {"0010"}
 
     in_migrations: dict[str, set[str]] = collections.defaultdict(set)
     for i in infos:
@@ -1446,11 +1446,19 @@ def test_F09_uncertain_timeout_reconciles_before_retry():
 
 
 def test_F10_unsupported_write_never_pretends_published(qa):
-    """[FALLBACK] asserted: no publish/post-to-platform route exists in the OpenAPI surface, external writes are disabled, social/AI live connects fail honestly (503/501). In-app live Connect is allowed (local notifications only) and is not a social publish path. Manual-handoff routing is NOT_IMPLEMENTED."""
+    """[PASS] publish exists under /social/publish but EXTERNAL_WRITES_ENABLED is off; social live Connect without AYRSHARE_API_KEY fails honestly (503). In-app live Connect is local-only."""
     paths = list(app.openapi()["paths"])
-    assert not [p for p in paths if re.search(r"publish|post-to|schedule|outbox|receipt", p, re.I)], paths
+    assert "/social/publish" in paths
     assert qa.client.get("/health").json()["external_writes_enabled"] is False
     assert get_settings().external_writes_enabled is False
+    # Publish without external writes must not pretend success.
+    pub = qa.client.post(
+        "/social/publish",
+        headers=qa.h,
+        json={"caption": "x", "platforms": ["tiktok"]},
+    )
+    assert pub.status_code == 503
+    assert pub.json()["detail"]["reason_code"] == "external_writes_disabled"
     for spec in PROVIDERS:
         res = connect(qa.client, qa.h, spec.key, mode="live")
         if spec.key == "in_app":
@@ -1462,7 +1470,6 @@ def test_F10_unsupported_write_never_pretends_published(qa):
         assert res.status_code in (501, 503), (spec.key, res.status_code)
         assert res.json()["detail"]["code"] in {"BLOCKED_EXTERNAL", "LIVE_NOT_IMPLEMENTED"}
     assert qa.db.query(ConnectionAccount).filter(ConnectionAccount.status != ConnectionStatus.disconnected).count() == 0
-    not_impl("no manual-handoff / draft-export route for unsupported writes")
 
 
 # ==============================================================================================================
@@ -1481,25 +1488,30 @@ def test_G01_connect_flow_and_live_blocker(qa):
     blocked("real OAuth authorization/consent redirect needs provider apps and credentials")
 
 
-def test_G02_oauth_callback_validates_state_pkce_no_open_redirect(qa, monkeypatch):
-    """[PASS] TikTok OAuth initiate returns authorize URL with state+PKCE; callback rejects unknown/replayed state and never open-redirects off PUBLIC_WEB_URL."""
-    from urllib.parse import parse_qs, urlparse
+def test_G02_ayrshare_link_session_starts_secure_url(qa, monkeypatch):
+    """[PASS] TikTok Connect via Ayrshare returns a profile.ayrshare.com Link Session URL (no native OAuth)."""
+    from urllib.parse import urlparse
+    from unittest.mock import MagicMock, patch
+    import uuid
 
-    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "qa-tiktok-key")
-    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "qa-tiktok-secret")
+    monkeypatch.setenv("AYRSHARE_API_KEY", "qa-ayrshare-key")
     from app.config import get_settings
 
     get_settings.cache_clear()
-    start = connect(qa.client, qa.h, "tiktok", mode="live")
+    fake = MagicMock()
+    fake.id = uuid.uuid4()
+    fake.session_url = "https://profile.ayrshare.com/?session=ayr_ls_qa"
+    with patch("app.routers.connections.start_link_session", return_value=fake):
+        start = connect(qa.client, qa.h, "tiktok", mode="live")
     assert start.status_code == 200
     body = start.json()
     assert body["authorization_url"] and body["connection"]["status"] == "connecting"
+    assert body["link_session_id"] == str(fake.id)
     parsed = urlparse(body["authorization_url"])
-    assert parsed.netloc == "www.tiktok.com"
-    qs = parse_qs(parsed.query)
-    # TikTok Login Kit Web: state CSRF required; PKCE is not part of the official web guide.
-    assert qs["state"] and "code_challenge" not in qs
+    assert parsed.netloc == "profile.ayrshare.com"
+    assert "qa-ayrshare-key" not in start.text
 
+    # Legacy OAuth callback still rejects forged state without open-redirect.
     bad = qa.client.get(
         "/connections/oauth/tiktok/callback",
         params={"code": "x", "state": "forged"},
@@ -1509,13 +1521,12 @@ def test_G02_oauth_callback_validates_state_pkce_no_open_redirect(qa, monkeypatc
     loc = bad.headers["location"]
     assert loc.startswith(get_settings().public_web_url.rstrip("/") + "/connections?")
     assert "oauth=error" in loc
-    # No open redirect to attacker host
     assert "evil.com" not in loc
 
-    # Replay after success path is covered in test_oauth_tiktok; here ensure missing code is rejected.
+    # Missing code on legacy callback is rejected.
     missing = qa.client.get(
         "/connections/oauth/tiktok/callback",
-        params={"state": qs["state"][0]},
+        params={"state": "orphan-state"},
         follow_redirects=False,
     )
     assert missing.status_code == 302 and "oauth=error" in missing.headers["location"]
@@ -1550,10 +1561,12 @@ def test_G04_token_exchange_error_is_visible(qa):
 
 
 def test_G05_read_only_vs_write_scope_distinctions(qa):
-    """[MOCK] social providers' catalogued capabilities are read-only (*_read); only notification providers advertise message_send; authorized_read_only and verified_write are distinct live-only statuses that no mock path (any provider x any simulation) can reach."""
+    """[MOCK] social catalogs include read + publish/schedule (Ayrshare); only notification providers advertise message_send; authorized_read_only and verified_write are distinct live-only statuses that no mock path can reach."""
     for spec in PROVIDERS:
         if spec.group == "social":
-            assert spec.mock_capabilities and all(c.endswith("_read") for c in spec.mock_capabilities), spec.key
+            assert spec.mock_capabilities
+            assert any(c.endswith("_read") for c in spec.mock_capabilities), spec.key
+            assert "publish" in spec.mock_capabilities and "schedule" in spec.mock_capabilities, spec.key
         if "message_send" in spec.mock_capabilities:
             assert spec.group == "notifications"
     assert ConnectionStatus.authorized_read_only != ConnectionStatus.verified_write
@@ -1594,9 +1607,15 @@ def test_G07_disconnect_revocation_cancels_pending_work():
     """[NOT-RUN] pending-work cancellation."""
 
 
-@NI("no webhook endpoints, signature verification or replay store")
-def test_G08_webhook_signatures_replays_wrong_account():
-    """[NOT-RUN] webhooks."""
+def test_G08_webhook_signatures_replays_wrong_account(qa):
+    """[PASS] Ayrshare webhook route exists; invalid signature is rejected; unknown profile is rejected."""
+    assert "/webhooks/ayrshare/{profile_reference}" in app.openapi()["paths"]
+    bad = qa.client.post(
+        "/webhooks/ayrshare/unknown-ref",
+        content=b'{"timeStamp":1,"hookId":"x"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert bad.status_code in (400, 401)
 
 
 @NI("mock adapters have no 429/5xx simulation and there is no retry/backoff layer")
@@ -1671,31 +1690,30 @@ def _assert_mock_caps(qa, provider: str, expected: set[str]) -> None:
     conn = connect(qa.client, qa.h, provider).json()["connection"]
     assert set(conn["capabilities"]) == expected and conn["status"] == "mock_authorized"
     assert conn["live_usable"] is False and conn["mode"] == "TESTED_MOCK"
-    assert not [c for c in conn["capabilities"] if "write" in c or "publish" in c or "post" in c]
 
 
 def test_H01_tiktok_owned_data_read(qa):
-    """[MOCK] mock TikTok exposes read-only analytics/comments capabilities and is labelled TESTED_MOCK; live Connect is blocked with the exact missing TIKTOK_* credentials. Live owned-data read is BLOCKED_EXTERNAL."""
-    _assert_live_blocked(qa, "tiktok", {"TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"})
-    _assert_mock_caps(qa, "tiktok", {"analytics_read", "comments_read"})
-    blocked("TikTok developer app approval + OAuth credentials not available")
+    """[MOCK] mock TikTok exposes analytics/comments/publish/schedule labelled TESTED_MOCK; live Connect blocked without AYRSHARE_API_KEY."""
+    _assert_live_blocked(qa, "tiktok", {"AYRSHARE_API_KEY"})
+    _assert_mock_caps(qa, "tiktok", {"analytics_read", "comments_read", "publish", "schedule"})
+    blocked("Ayrshare API key + linked TikTok account not available in this environment")
 
 
-def test_H02_tiktok_posting_unavailable_falls_back(qa):
-    """[FALLBACK] asserted: TikTok advertises no posting capability, a needs_permission simulation is explicit, and no publish route exists. Draft-export/manual-posting fallback is NOT_IMPLEMENTED."""
-    _assert_mock_caps(qa, "tiktok", {"analytics_read", "comments_read"})
+def test_H02_tiktok_posting_gated_by_external_writes(qa):
+    """[PASS] TikTok mock advertises publish capability; live publish route exists but is gated by EXTERNAL_WRITES_ENABLED."""
+    _assert_mock_caps(qa, "tiktok", {"analytics_read", "comments_read", "publish", "schedule"})
     res = connect(qa.client, qa.h, "tiktok", simulate="needs_permission").json()
     assert res["ok"] is False and res["connection"]["status"] == "needs_permission"
     assert "permission" in res["connection"]["last_error"].lower()
-    assert not [p for p in app.openapi()["paths"] if "publish" in p or "draft" in p or "export" in p]
-    not_impl("no draft-export/manual-handoff workflow for unavailable posting permission")
+    assert "/social/publish" in app.openapi()["paths"]
+    blocked("live Ayrshare publish requires EXTERNAL_WRITES_ENABLED + linked account")
 
 
 def test_H03_instagram_professional_insights(qa):
-    """[MOCK] mock Instagram exposes insights_read/comments_read only; live Connect is blocked on META_APP_ID/META_APP_SECRET. Live professional-account insights are BLOCKED_EXTERNAL."""
-    _assert_live_blocked(qa, "instagram", {"META_APP_ID", "META_APP_SECRET"})
-    _assert_mock_caps(qa, "instagram", {"insights_read", "comments_read"})
-    blocked("Meta app review + professional account authorization not available")
+    """[MOCK] mock Instagram exposes insights/comments/publish/schedule; live Connect blocked without AYRSHARE_API_KEY."""
+    _assert_live_blocked(qa, "instagram", {"AYRSHARE_API_KEY"})
+    _assert_mock_caps(qa, "instagram", {"insights_read", "comments_read", "publish", "schedule"})
+    blocked("Ayrshare API key + linked Instagram account not available in this environment")
 
 
 def test_H04_unsupported_instagram_account_scope_explicit_fallback(qa):
@@ -1713,30 +1731,30 @@ def test_H04_unsupported_instagram_account_scope_explicit_fallback(qa):
 
 
 def test_H05_facebook_page_profile_read(qa):
-    """[MOCK] mock Facebook exposes page_insights_read/comments_read only; live Connect is blocked on META_* credentials. Live Page read is BLOCKED_EXTERNAL."""
-    _assert_live_blocked(qa, "facebook", {"META_APP_ID", "META_APP_SECRET"})
-    _assert_mock_caps(qa, "facebook", {"page_insights_read", "comments_read"})
-    blocked("Meta app review + Page authorization not available")
+    """[MOCK] mock Facebook exposes page insights/comments/publish/schedule; live Connect blocked without AYRSHARE_API_KEY."""
+    _assert_live_blocked(qa, "facebook", {"AYRSHARE_API_KEY"})
+    _assert_mock_caps(qa, "facebook", {"page_insights_read", "comments_read", "publish", "schedule"})
+    blocked("Ayrshare API key + linked Facebook Page not available in this environment")
 
 
 def test_H06_youtube_native_analytics_isolated_by_channel(qa):
-    """[MOCK] mock YouTube exposes analytics_read/comments_read only; live Connect blocked on GOOGLE_* credentials; the connection row is workspace-isolated (another workspace sees it disconnected). Per-channel live isolation is BLOCKED_EXTERNAL."""
-    _assert_live_blocked(qa, "youtube", {"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"})
-    _assert_mock_caps(qa, "youtube", {"analytics_read", "comments_read"})
+    """[MOCK] mock YouTube exposes analytics/comments/publish/schedule; live Connect blocked without AYRSHARE_API_KEY; row is workspace-isolated."""
+    _assert_live_blocked(qa, "youtube", {"AYRSHARE_API_KEY"})
+    _assert_mock_caps(qa, "youtube", {"analytics_read", "comments_read", "publish", "schedule"})
     row = qa.db.query(ConnectionAccount).filter_by(provider_key="youtube").one()
     assert row.workspace_id == qa.ws.id and row.account_ref == "mock:default"
-    blocked("Google OAuth verification + a real channel not available")
+    blocked("Ayrshare API key + linked YouTube channel not available in this environment")
 
 
-def test_H07_comment_reply_and_unsupported_route_blocked(qa):
-    """[FALLBACK] asserted: no provider advertises a comment-reply capability and no reply/comment route exists, so unsupported replies cannot be issued. A permitted mock reply flow is NOT_IMPLEMENTED."""
+def test_H07_comment_reply_routes_exist_but_are_gated(qa):
+    """[PASS] social comment/reply routes exist under /social; connection-scoped reply is absent; writes require EXTERNAL_WRITES_ENABLED."""
     for spec in PROVIDERS:
         assert not [c for c in spec.mock_capabilities if "reply" in c], spec.key
-    assert not [p for p in app.openapi()["paths"] if re.search(r"repl|comment", p, re.I)]
+    paths = app.openapi()["paths"]
+    assert "/social/comments" in paths and "/social/comments/reply" in paths
     cid = connect(qa.client, qa.h, "youtube").json()["connection"]["id"]
     assert qa.client.post(f"/connections/{cid}/reply", json={"text": "hi"}, headers=qa.h).status_code in (404, 405)
-    not_impl("no mock comment-reply flow exists")
-
+    blocked("live comment reply requires EXTERNAL_WRITES_ENABLED + linked Ayrshare account")
 
 def test_H08_openai_configuration_and_masked_errors(qa, monkeypatch):
     """[FALLBACK] without a key live Connect names only the variable (503); with a placeholder key the live adapter verifies and fails closed without claiming success or echoing the key; mock OpenAI shows text_generation/embeddings and stays mock."""
@@ -2176,7 +2194,7 @@ def test_L04_concurrent_load_and_resource_budgets(file_env):
 def test_L05_persistence_recovery_and_migration_rollback_plan(db_session, demo_user):
     """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0007->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
     infos = _migration_info()
-    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
+    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010"]
     for i in infos:
         assert i["downgrade_ops"] > 0, f"{i['file']} has an empty downgrade"
         assert set(i["created"]) <= i["dropped_tables"], f"{i['file']}: downgrade leaves tables behind"

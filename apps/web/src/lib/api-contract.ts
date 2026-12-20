@@ -2,7 +2,7 @@
  * HTTP contract version this web build expects from the API (`api_contract_version` on GET /health).
  * Keep in sync with `api_contract_version` in services/api/app/config.py.
  */
-export const EXPECTED_API_CONTRACT_VERSION = "2026-12-20";
+export const EXPECTED_API_CONTRACT_VERSION = "2026-12-20-ayrshare";
 
 export interface ApiHealth {
   version?: string;
