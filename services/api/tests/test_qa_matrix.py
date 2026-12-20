@@ -1446,16 +1446,22 @@ def test_F09_uncertain_timeout_reconciles_before_retry():
 
 
 def test_F10_unsupported_write_never_pretends_published(qa):
-    """[FALLBACK] asserted: no publish/post-to-platform route exists in the OpenAPI surface, external writes are disabled, live connects fail honestly (503/501) and nothing is ever live_usable. Manual-handoff routing is NOT_IMPLEMENTED."""
+    """[FALLBACK] asserted: no publish/post-to-platform route exists in the OpenAPI surface, external writes are disabled, social/AI live connects fail honestly (503/501). In-app live Connect is allowed (local notifications only) and is not a social publish path. Manual-handoff routing is NOT_IMPLEMENTED."""
     paths = list(app.openapi()["paths"])
     assert not [p for p in paths if re.search(r"publish|post-to|schedule|outbox|receipt", p, re.I)], paths
     assert qa.client.get("/health").json()["external_writes_enabled"] is False
     assert get_settings().external_writes_enabled is False
     for spec in PROVIDERS:
         res = connect(qa.client, qa.h, spec.key, mode="live")
+        if spec.key == "in_app":
+            assert res.status_code == 200, (spec.key, res.status_code)
+            body = res.json()
+            assert body["connection"]["live_usable"] is True and body["connection"]["is_mock"] is False
+            qa.client.post(f"/connections/{body['connection']['id']}/disconnect", headers=qa.h)
+            continue
         assert res.status_code in (501, 503), (spec.key, res.status_code)
         assert res.json()["detail"]["code"] in {"BLOCKED_EXTERNAL", "LIVE_NOT_IMPLEMENTED"}
-    assert qa.db.query(ConnectionAccount).count() == 0
+    assert qa.db.query(ConnectionAccount).filter(ConnectionAccount.status != ConnectionStatus.disconnected).count() == 0
     not_impl("no manual-handoff / draft-export route for unsupported writes")
 
 

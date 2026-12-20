@@ -4,6 +4,7 @@ import { Loader } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { api } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { resolveWorkspaceId, setStoredWorkspaceId } from "@/lib/workspace-storage";
@@ -73,11 +74,19 @@ export default function RegisterPage() {
           <label htmlFor="email" className="vl-label">{t("auth.email")}</label>
           <input id="email" type="email" required autoComplete="email" className="vl-input" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
         </div>
-        <div>
-          <label htmlFor="password" className="vl-label">{t("auth.password")}</label>
-          <input id="password" type="password" required minLength={8} autoComplete="new-password" className="vl-input" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} aria-describedby="pw-hint" />
-          <p id="pw-hint" className="mt-1.5 text-xs text-muted">8+</p>
-        </div>
+        <PasswordField
+          id="password"
+          label={t("auth.password")}
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
+          hint="8+"
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
         {error && (
           <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">

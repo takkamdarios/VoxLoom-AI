@@ -4,6 +4,7 @@ import { Loader } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { api, ApiError } from "@/lib/api";
 import { useT } from "@/lib/i18n/locale-context";
 import { safeNext } from "@/lib/safe-next";
@@ -61,21 +62,17 @@ export default function LoginPage() {
             disabled={busy}
           />
         </div>
-        <div>
-          <label htmlFor="password" className="vl-label">
-            {t("auth.password")}
-          </label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="vl-input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={busy}
-          />
-        </div>
+        <PasswordField
+          id="password"
+          label={t("auth.password")}
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
         {error && (
           <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">

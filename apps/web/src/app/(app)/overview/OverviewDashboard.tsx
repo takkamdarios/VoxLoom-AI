@@ -36,7 +36,15 @@ export function OverviewDashboard() {
     () => parseOverviewFilters(searchParams?.toString() ?? ""),
     [searchParams],
   );
-  const { data, error, loading, reload } = useApiResource((ws, signal) => api.overview(ws, signal));
+  const { data, error, loading, reload } = useApiResource(
+    (ws, signal) =>
+      api.overview(ws, signal, {
+        range: filters.range,
+        platforms: filters.platforms,
+        compare: filters.compare,
+      }),
+    [filters.range, filters.platforms.join(","), filters.compare],
+  )
   const panelKey = (id: string) => `voxloom_dash_${workspace?.id ?? "anon"}_${id}`;
 
   function patchFilters(next: Partial<OverviewFilters>) {

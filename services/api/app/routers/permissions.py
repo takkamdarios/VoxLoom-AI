@@ -22,6 +22,8 @@ from app.models.permission import (
 )
 from app.models.user import Role, User
 from app.security import get_current_user
+from app.services.execution_policy import evaluate_action
+from app.services.permissions_eval import effective_permissions, scope_rows, scope_version
 from app.tenancy import assert_role, workspace_from_header
 
 router = APIRouter(prefix="/permissions", tags=["permissions"])
@@ -82,40 +84,6 @@ def _require_connection(db: Session, workspace_id: uuid.UUID, connection_id: uui
         raise HTTPException(status_code=404, detail="Connection not found")
 
 
-def _scope_rows(db: Session, workspace_id: uuid.UUID, connection_id: uuid.UUID | None) -> dict[str, AgentActionPermission]:
-    rows = (
-        db.query(AgentActionPermission)
-        .filter(
-            AgentActionPermission.workspace_id == workspace_id,
-            AgentActionPermission.scope_key == scope_key_for(connection_id),
-        )
-        .all()
-    )
-    return {r.action_key: r for r in rows}
-
-
-def _scope_version(rows: dict[str, AgentActionPermission]) -> int:
-    return max((r.version for r in rows.values()), default=0)
-
-
-def _effective(
-    db: Session, workspace_id: uuid.UUID, connection_id: uuid.UUID | None
-) -> tuple[dict[str, bool], dict[str, str], int]:
-    defaults = _scope_rows(db, workspace_id, None)
-    own = _scope_rows(db, workspace_id, connection_id) if connection_id is not None else {}
-    perms: dict[str, bool] = {}
-    sources: dict[str, str] = {}
-    for key in ACTION_KEYS:
-        if key in own:
-            perms[key], sources[key] = own[key].enabled, "connection"
-        elif key in defaults:
-            perms[key], sources[key] = defaults[key].enabled, WORKSPACE_DEFAULT_SCOPE
-        else:
-            perms[key], sources[key] = True, "system_default"
-    version = _scope_version(own if connection_id is not None else defaults)
-    return perms, sources, version
-
-
 def _validate_keys(keys: list[str]) -> None:
     deleting = [k for k in keys if is_delete_action(k)]
     if deleting:
@@ -143,7 +111,7 @@ def list_permissions(
 ) -> PermissionsOut:
     workspace, _ = ctx
     _require_connection(db, workspace.id, connection_id)
-    perms, sources, version = _effective(db, workspace.id, connection_id)
+    perms, sources, version = effective_permissions(db, workspace.id, connection_id)
     return PermissionsOut(
         workspace_id=workspace.id, connection_id=connection_id, version=version, permissions=perms,
         sources=sources, forbidden_actions=list(FORBIDDEN_ACTION_KEYS),
@@ -162,8 +130,8 @@ def update_permissions(
     _validate_keys(list(body.permissions))
     _require_connection(db, workspace.id, body.connection_id)
 
-    rows = _scope_rows(db, workspace.id, body.connection_id)
-    current_version = _scope_version(rows)
+    rows = scope_rows(db, workspace.id, body.connection_id)
+    current_version = scope_version(rows)
     if body.expected_version is not None and body.expected_version != current_version:
         raise HTTPException(
             status_code=409,
@@ -175,7 +143,7 @@ def update_permissions(
             },
         )
 
-    effective_before, _, _ = _effective(db, workspace.id, body.connection_id)
+    effective_before, _, _ = effective_permissions(db, workspace.id, body.connection_id)
     new_version = current_version + 1
     changed: list[str] = []
     for key, value in body.permissions.items():
@@ -213,7 +181,7 @@ def update_permissions(
                 status_code=409,
                 detail={"code": "VERSION_CONFLICT", "message": "Concurrent permission update. Reload and retry."},
             )
-    perms, sources, version = _effective(db, workspace.id, body.connection_id)
+    perms, sources, version = effective_permissions(db, workspace.id, body.connection_id)
     return PermissionsOut(
         workspace_id=workspace.id, connection_id=body.connection_id, version=version, permissions=perms,
         sources=sources, forbidden_actions=list(FORBIDDEN_ACTION_KEYS),
@@ -226,28 +194,24 @@ def check_permission(
     db: Session = Depends(get_db),
     ctx=Depends(workspace_from_header),
 ) -> PermissionCheckOut:
-    workspace, _ = ctx
+    workspace, membership = ctx
     base = dict(action_key=body.action_key, connection_id=body.connection_id, agent_key=body.agent_key)
-    if is_delete_action(body.action_key):
-        # Never grantable, regardless of any stored row.
-        return PermissionCheckOut(
-            allowed=False, reasons=["delete_actions_forbidden: agents can never delete posts, comments or messages"],
-            **base,
-        )
-    if body.action_key not in ACTION_KEYS:
+    if body.action_key not in ACTION_KEYS and not is_delete_action(body.action_key):
         raise HTTPException(
             status_code=400,
             detail={"code": "UNKNOWN_ACTION_KEY", "message": "Unknown action key.", "action_keys": [body.action_key]},
         )
-    _require_connection(db, workspace.id, body.connection_id)
-
-    reasons: list[str] = []
-    if body.agent_key is not None and body.agent_key not in KNOWN_AGENT_KEYS:
-        reasons.append(f"unknown_agent: '{body.agent_key}' is not a registered agent")
-    perms, sources, _ = _effective(db, workspace.id, body.connection_id)
-    if not perms[body.action_key]:
-        reasons.append(f"disabled_by_{sources[body.action_key]}")
-    return PermissionCheckOut(allowed=not reasons, reasons=reasons, **base)
+    if body.connection_id is not None:
+        _require_connection(db, workspace.id, body.connection_id)
+    decision = evaluate_action(
+        db,
+        workspace_id=workspace.id,
+        action_key=body.action_key,
+        connection_id=body.connection_id,
+        agent_key=body.agent_key,
+        actor_role=membership.role,
+    )
+    return PermissionCheckOut(allowed=decision.allowed, reasons=decision.reasons, **base)
 
 
 @router.get("/audit", response_model=list[PermissionAuditOut])

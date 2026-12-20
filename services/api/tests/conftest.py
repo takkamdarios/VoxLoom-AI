@@ -13,7 +13,8 @@ from sqlalchemy.pool import StaticPool
 os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
 os.environ["AUTH_SECRET"] = "test-secret"
 os.environ["DEMO_WORKSPACE_ENABLED"] = "true"
-os.environ.setdefault("APP_ENV", "test")
+os.environ["APP_ENV"] = "test"
+os.environ.setdefault("VOXLOOM_QA_ALLOW", "1")
 
 from app.config import get_settings
 

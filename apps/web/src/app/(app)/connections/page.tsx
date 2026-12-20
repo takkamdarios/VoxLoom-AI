@@ -73,10 +73,9 @@ export default function ConnectionsPage() {
   const { locale } = useLocale();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
   const [busy, setBusy] = useState<string | null>(null);
+  // AUD-10: key UI state by account id (or provider for never-connected catalog rows).
   const [notices, setNotices] = useState<Record<string, Notice>>({});
-  // Locally applied results so the card updates instantly; replaced on the next reload.
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
-  // Health pings returned by Test (the connection object only carries the last persisted ping).
   const [health, setHealth] = useState<Record<string, Health>>({});
 
   const dateFmt = useMemo(
@@ -89,16 +88,20 @@ export default function ConnectionsPage() {
     setOverrides({});
   }, [data]);
 
+  const stateKey = (c: Connection) => c.id ?? `catalog:${c.provider_key}`;
+
   const run = useCallback(
     async (provider: Connection, action: string, fn: () => Promise<ConnectionAction>) => {
-      setBusy(`${provider.provider_key}:${action}`);
+      const key = stateKey(provider);
+      setBusy(`${key}:${action}`);
       try {
         const res = await fn();
-        setOverrides((o) => ({ ...o, [provider.provider_key]: res.connection }));
+        const nextKey = stateKey(res.connection);
+        setOverrides((o) => ({ ...o, [nextKey]: res.connection, [key]: res.connection }));
         if (res.ping_ms != null || res.category) {
           setHealth((h) => ({
             ...h,
-            [provider.provider_key]: {
+            [nextKey]: {
               ping_ms: res.ping_ms ?? null,
               checked_at: res.checked_at ?? null,
               category: res.category ?? null,
@@ -107,7 +110,7 @@ export default function ConnectionsPage() {
         }
         setNotices((n) => ({
           ...n,
-          [provider.provider_key]: {
+          [nextKey]: {
             tone: res.ok ? "ok" : "warn",
             text: t(res.ok ? "connections.actionOk" : "connections.actionNotOk", {
               provider: provider.name,
@@ -118,7 +121,7 @@ export default function ConnectionsPage() {
       } catch (err) {
         const text =
           err instanceof ApiError ? blockedMessage(t, provider.name, err) : t("connections.requestFailed");
-        setNotices((n) => ({ ...n, [provider.provider_key]: { tone: "error", text } }));
+        setNotices((n) => ({ ...n, [key]: { tone: "error", text } }));
       } finally {
         setBusy(null);
       }
@@ -128,9 +131,12 @@ export default function ConnectionsPage() {
 
   const beacon = useMemo(() => {
     if (!busy || !data) return null;
-    const [providerKey, action] = busy.split(":");
+    const sep = busy.lastIndexOf(":");
+    const key = busy.slice(0, sep);
+    const action = busy.slice(sep + 1);
     if (!BEACON_ACTIONS.has(action)) return null;
-    const name = data.find((c) => c.provider_key === providerKey)?.name ?? providerKey;
+    const row = data.find((c) => stateKey(c) === key) ?? data.find((c) => c.provider_key === key);
+    const name = row?.name ?? key;
     return { label: t(action === "test" ? "connections.beacon.testing" : "connections.beacon.connecting", { provider: name }) };
   }, [busy, data, t]);
 
@@ -139,7 +145,7 @@ export default function ConnectionsPage() {
   if (!data) return null;
 
   // One card per provider: the API returns a virtual (id = null) row for never-connected providers.
-  const rows = data.map((c) => overrides[c.provider_key] ?? c);
+  const rows = data.map((c) => overrides[stateKey(c)] ?? overrides[`catalog:${c.provider_key}`] ?? c);
 
   return (
     <>
@@ -167,8 +173,8 @@ export default function ConnectionsPage() {
                     t={t}
                     dateFmt={dateFmt}
                     busy={busy}
-                    notice={notices[c.provider_key]}
-                    health={health[c.provider_key]}
+                    notice={notices[c.id ?? `catalog:${c.provider_key}`]}
+                    health={health[c.id ?? `catalog:${c.provider_key}`]}
                     onAction={run}
                     onAfter={reload}
                   />
@@ -202,8 +208,9 @@ function ConnectionCard({
   onAfter: () => void;
 }) {
   const key = conn.provider_key;
+  const uiKey = conn.id ?? `catalog:${conn.provider_key}`;
   const working = busy !== null;
-  const mine = (a: string) => busy === `${key}:${a}`;
+  const mine = (a: string) => busy === `${uiKey}:${a}`;
   const id = conn.id;
   // A stored record exists (including expired / failed / revoked): details and management actions apply.
   const hasRecord = hasConnectionRecord(conn);

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models.conversation import Conversation, ConversationKind, Message, MessageAuthorType
-from app.models.user import User
+from app.models.user import Role, User
 from app.security import get_current_user
 from app.services.war_room import (
     allocate_sequences,
@@ -24,9 +24,13 @@ from app.services.war_room import (
     resolve_agents,
     touch_conversation,
 )
-from app.tenancy import workspace_from_header
+from app.tenancy import assert_role, workspace_from_header
 
 router = APIRouter(prefix="/war-room", tags=["war-room"])
+
+# Analysts may read; collaboration mutations require editor+ (AUD-07).
+WAR_ROOM_MUTATE_ROLES = {Role.owner, Role.admin, Role.editor, Role.moderator}
+ALLOWED_CONVERSATION_STATUSES = frozenset({"active", "archived", "paused"})
 
 
 class ConversationOut(BaseModel):
@@ -88,6 +92,9 @@ class ConversationPatch(BaseModel):
 class MessageCreate(BaseModel):
     body: str = Field(min_length=1, max_length=20_000)
     client_message_id: str | None = Field(default=None, max_length=120)
+
+    def stripped_body(self) -> str:
+        return self.body.strip()
 
 
 def _message_out(m: Message) -> MessageOut:
@@ -158,7 +165,8 @@ def create_conversation(
     user: User = Depends(get_current_user),
     ctx=Depends(workspace_from_header),
 ):
-    workspace, _ = ctx
+    workspace, membership = ctx
+    assert_role(membership, WAR_ROOM_MUTATE_ROLES)
     try:
         kind = ConversationKind(payload.kind)
     except ValueError as exc:
@@ -166,6 +174,16 @@ def create_conversation(
 
     # Re-open existing DM for the same single participant agent.
     keys = [k.lower() for k in payload.participant_agent_keys]
+    if kind == ConversationKind.agent_dm and len(keys) != 1:
+        # AUD-04: DMs require exactly one active eligible agent participant.
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "DM_REQUIRES_ONE_AGENT",
+                "message": "Agent DM rooms require exactly one active agent participant.",
+                "received": len(keys),
+            },
+        )
     if kind == ConversationKind.agent_dm and len(keys) == 1:
         existing = (
             db.query(Conversation)
@@ -218,7 +236,8 @@ def patch_conversation(
     user: User = Depends(get_current_user),
     ctx=Depends(workspace_from_header),
 ):
-    workspace, _ = ctx
+    workspace, membership = ctx
+    assert_role(membership, WAR_ROOM_MUTATE_ROLES)
     conv = _get_conversation(db, conversation_id, workspace.id)
     if payload.title is not None:
         conv.title = payload.title
@@ -228,14 +247,13 @@ def patch_conversation(
         if payload.archived:
             conv.archived_at = datetime.now(UTC)
             conv.status = "archived"
-            if conv.kind != ConversationKind.archived:
-                # Keep original kind; archived_at is the source of truth for rail section.
-                pass
         else:
             conv.archived_at = None
             if conv.status == "archived":
                 conv.status = "active"
     if payload.status is not None:
+        if payload.status not in ALLOWED_CONVERSATION_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status '{payload.status}'")
         conv.status = payload.status
     conv.updated_at = datetime.now(UTC)
     db.commit()
@@ -275,8 +293,21 @@ def post_message(
     user: User = Depends(get_current_user),
     ctx=Depends(workspace_from_header),
 ):
-    workspace, _ = ctx
+    workspace, membership = ctx
+    assert_role(membership, WAR_ROOM_MUTATE_ROLES)
     conv = _get_conversation(db, conversation_id, workspace.id)
+    if conv.archived_at is not None or (conv.status or "") == "archived":
+        # AUD-05: archived rooms are read-only until explicitly unarchived.
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "ROOM_ARCHIVED",
+                "message": "Archived rooms are read-only. Unarchive the room before sending messages.",
+            },
+        )
+    body = payload.stripped_body()
+    if not body:
+        raise HTTPException(status_code=422, detail="Message body cannot be empty or whitespace-only")
 
     # Idempotent retry: return existing human message + only contiguous non-human followups
     # until the next human message (do not leak later batches).
@@ -306,7 +337,7 @@ def post_message(
                 related.append(m)
             return PostMessageResult(message=_message_out(existing), followups=[_message_out(m) for m in related])
 
-    mentions = extract_mentions(payload.body)
+    mentions = extract_mentions(body)
     valid, unknown, disabled = resolve_agents(db, mentions)
 
     # For agent_dm rooms, route to the participant even without an explicit mention.
@@ -330,7 +361,7 @@ def post_message(
         author_type=MessageAuthorType.human,
         author_user_id=user.id,
         author_display_name=user.display_name,
-        body=payload.body,
+        body=body,
         sequence=human_seq,
         mentions=mentions,
         status="delivered",

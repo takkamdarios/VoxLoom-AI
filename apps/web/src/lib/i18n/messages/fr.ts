@@ -50,6 +50,8 @@ export const fr: MessageTree = {
     welcomeBack: "Bon retour dans votre espace VoxLoom.",
     email: "E-mail",
     password: "Mot de passe",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     invalidCredentials: "E-mail ou mot de passe incorrect.",
     signInFailed: "Échec de la connexion.",
     newToVoxLoom: "Nouveau sur VoxLoom ?",
@@ -115,6 +117,23 @@ export const fr: MessageTree = {
     permissionsDesc: "Choisissez ce que les agents peuvent faire sur chaque compte connecté.",
     profile: "Mon profil",
     profileDesc: "Votre nom, e-mail et langue.",
+  },
+  workflow: {
+    inboxEmptyTitle: "Aucun fil de boîte de réception",
+    inboxEmptyBody:
+      "Les commentaires et messages apparaissent ici après la synchronisation d’une connexion sociale vérifiée. Connectez un fournisseur, puis revenez — rien n’est simulé comme live.",
+    approvalsEmptyTitle: "Aucune approbation en attente",
+    approvalsEmptyBody:
+      "Lorsque Lexis, Guardian et Judge ont examiné un brouillon, les empreintes exactes arrivent ici pour validation humaine. Démarrez un brouillon depuis la Salle de guerre.",
+    analyticsEmptyTitle: "Pas encore d’analytique autorisée",
+    analyticsEmptyBody:
+      "Les graphiques et exports exigent une connexion live vérifiée avec des scopes analytics. En attendant, le tableau de bord reste vide plutôt que d’inventer des zéros.",
+    calendarEmptyTitle: "Rien de planifié",
+    calendarEmptyBody:
+      "Les tâches de publication durables apparaissent ici après planification d’un artefact approuvé. Approvals et connexion vérifiée d’abord.",
+    studioEmptyTitle: "Le Studio est prêt pour vos médias",
+    studioEmptyBody:
+      "Les pipelines d’upload et FFmpeg arrivent dans une prochaine itération. Les règles de marque et la Salle de guerre sont disponibles pour le copy.",
   },
   tabs: {
     label: "Pages ouvertes",

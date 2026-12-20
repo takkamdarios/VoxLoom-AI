@@ -26,6 +26,7 @@ from app.providers import (
     missing_live_credentials,
 )
 from app.services.alerts import safe_emit_alert
+from app.services.qa_guards import assert_connection_mocks_allowed
 from app.tenancy import assert_role, workspace_from_header
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -240,6 +241,7 @@ def connect(
     spec = PROVIDER_INDEX.get(provider_key)
     if spec is None:
         raise HTTPException(status_code=404, detail=f"Unknown provider '{provider_key}'")
+    assert_connection_mocks_allowed(mode=body.mode, simulate=body.simulate, qa_run_id=body.qa_run_id)
 
     if body.mode == "live":
         if body.simulate:

@@ -48,6 +48,8 @@ export const en = {
     welcomeBack: "Welcome back to your VoxLoom workspace.",
     email: "Email",
     password: "Password",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     invalidCredentials: "Invalid email or password.",
     signInFailed: "Sign in failed.",
     newToVoxLoom: "New to VoxLoom?",
@@ -113,6 +115,23 @@ export const en = {
     permissionsDesc: "Choose what agents may do on each connected account.",
     profile: "My Profile",
     profileDesc: "Your name, email and language.",
+  },
+  workflow: {
+    inboxEmptyTitle: "No inbox threads yet",
+    inboxEmptyBody:
+      "Comments and messages appear here after a verified social connection syncs. Connect a provider, then return — nothing is simulated as live.",
+    approvalsEmptyTitle: "No approvals waiting",
+    approvalsEmptyBody:
+      "When Lexis, Guardian and Judge finish reviewing a draft, exact artifact hashes land here for human approval. Start a draft from the War Room.",
+    analyticsEmptyTitle: "No authorized analytics yet",
+    analyticsEmptyBody:
+      "Charts and exports need a verified live connection with analytics scopes. Until then the dashboard stays empty rather than inventing zeros.",
+    calendarEmptyTitle: "Nothing scheduled",
+    calendarEmptyBody:
+      "Durable publish jobs appear here after an approved artifact is scheduled. Approvals and a verified connection are required first.",
+    studioEmptyTitle: "Studio is ready for owned media",
+    studioEmptyBody:
+      "Upload and FFmpeg render pipelines ship in a later slice. Brand rules and War Room drafts are available now for copy work.",
   },
   tabs: {
     label: "Open pages",

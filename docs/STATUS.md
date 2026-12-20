@@ -2,9 +2,10 @@
 
 **Last updated:** 2026-12-20  
 **Overall:** `IN_PROGRESS`  
-**Focus:** Production UI · Connections · Permissions · Alerts  
+**Focus:** Complete remediation slice (AUD regressions + PasswordField + workflow shells)  
 
 > For “how do I run this?” see [GETTING_STARTED.md](./GETTING_STARTED.md).  
+> Release evidence: [FINAL_RELEASE_READINESS.md](./FINAL_RELEASE_READINESS.md).  
 > This page answers: **what works today, what is mock, and what is blocked.**
 
 ## At a glance

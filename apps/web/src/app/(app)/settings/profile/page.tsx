@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -207,20 +208,39 @@ function PasswordSection() {
       <h2 className="text-base font-semibold">{t("profile.password.title")}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{t("profile.password.help")}</p>
       <form onSubmit={onSubmit} className="space-y-3" noValidate>
-        <div>
-          <label htmlFor="pw-current" className="vl-label">{t("profile.password.current")}</label>
-          <input id="pw-current" type="password" className="vl-input" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} disabled={busy} />
-        </div>
-        <div>
-          <label htmlFor="pw-new" className="vl-label">{t("profile.password.new")}</label>
-          <input id="pw-new" type="password" className="vl-input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} disabled={busy} aria-invalid={tooShort} aria-describedby="pw-new-hint" />
-          <p id="pw-new-hint" className={tooShort ? "mt-1 text-xs text-danger" : "mt-1 text-xs text-muted"}>{t("profile.password.minLength")}</p>
-        </div>
-        <div>
-          <label htmlFor="pw-confirm" className="vl-label">{t("profile.password.confirm")}</label>
-          <input id="pw-confirm" type="password" className="vl-input" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} aria-invalid={mismatch} />
-          {mismatch && <p className="mt-1 text-xs text-danger">{t("profile.password.mismatch")}</p>}
-        </div>
+        <PasswordField
+          id="pw-current"
+          label={t("profile.password.current")}
+          autoComplete="current-password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+          disabled={busy}
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
+        <PasswordField
+          id="pw-new"
+          label={t("profile.password.new")}
+          autoComplete="new-password"
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+          disabled={busy}
+          error={tooShort ? t("profile.password.minLength") : undefined}
+          hint={!tooShort ? t("profile.password.minLength") : undefined}
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
+        <PasswordField
+          id="pw-confirm"
+          label={t("profile.password.confirm")}
+          autoComplete="new-password"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          disabled={busy}
+          error={mismatch ? t("profile.password.mismatch") : undefined}
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} disabled={busy} />
           {t("profile.password.revokeOthers")}
@@ -278,10 +298,16 @@ function EmailSection() {
           <label htmlFor="em-new" className="vl-label">{t("profile.email.new")}</label>
           <input id="em-new" type="email" className="vl-input" autoComplete="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} disabled={busy} />
         </div>
-        <div>
-          <label htmlFor="em-pw" className="vl-label">{t("profile.password.current")}</label>
-          <input id="em-pw" type="password" className="vl-input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
-        </div>
+        <PasswordField
+          id="em-pw"
+          label={t("profile.password.current")}
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="vl-btn-ghost" disabled={!canSubmit}>
             {busy ? t("profile.saving") : t("profile.email.submit")}

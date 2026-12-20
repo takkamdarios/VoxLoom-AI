@@ -154,7 +154,19 @@ export const api = {
     apiFetch<AlertUpdateResult>("/alerts/acknowledge", { method: "POST", body: { ids }, workspaceId }),
 
   // workspace-scoped
-  overview: (workspaceId?: string, signal?: AbortSignal) => apiFetch<Overview>("/overview", { workspaceId, signal }),
+  overview: (
+    workspaceId?: string,
+    signal?: AbortSignal,
+    filters?: { range?: string; platforms?: string[]; compare?: boolean },
+  ) => {
+    const q = new URLSearchParams();
+    if (filters?.range) q.set("range", filters.range === "custom" ? "30d" : filters.range);
+    for (const p of filters?.platforms ?? []) q.append("platform", p);
+    if (filters?.compare) q.set("compare", "true");
+    const qs = q.toString();
+    const path = qs ? "/overview?" + qs : "/overview";
+    return apiFetch<Overview>(path, { workspaceId, signal });
+  },
   agents: (workspaceId?: string, signal?: AbortSignal) => apiFetch<Agent[]>("/agents", { workspaceId, signal }),
   agent: (key: string, workspaceId?: string, signal?: AbortSignal) =>
     apiFetch<Agent>(`/agents/${encodeURIComponent(key)}`, { workspaceId, signal }),
