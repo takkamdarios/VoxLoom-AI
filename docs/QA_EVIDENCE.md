@@ -1,5 +1,7 @@
 # QA evidence — War Room / Connections sprint
 
+> **Reader note:** Raw command log from the QA sprint. Prefer [TEST_PLAN.md](./TEST_PLAN.md) for “how do I run tests?” Hub: [README.md](./README.md).
+
 **Date:** 2026-12-20  
 **Branch:** `master` + local working tree  
 **Python:** 3.11 · **pytest:** 8.x · **vitest:** 5.1.2  

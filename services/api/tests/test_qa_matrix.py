@@ -293,7 +293,9 @@ def history(c, h, cid, **params) -> list[dict]:
 
 
 def connect(c, h, provider="tiktok", **body):
-    return c.post(f"/connections/{provider}/connect", json=body or None, headers=h)
+    # Product Connect defaults to live; tests still exercise the mock adapter explicitly.
+    payload = {"mode": "mock", **body}
+    return c.post(f"/connections/{provider}/connect", json=payload, headers=h)
 
 
 def tasks_in(db, ws_id) -> list[AgentTask]:

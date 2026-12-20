@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Activity, Ellipsis, ExternalLink, FlaskConical, KeyRound, RefreshCw, Unplug } from "lucide-react";
+import { Activity, Ellipsis, ExternalLink, KeyRound, RefreshCw, Unplug } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BeaconLoader } from "@/components/brand/BeaconLoader";
@@ -145,10 +145,6 @@ export default function ConnectionsPage() {
     <>
       <ConnectingBeacon busy={beacon !== null} tagline={t("connections.beacon.tagline")} label={beacon?.label ?? ""} />
       <PageHeader title={t("connections.title")} description={t("connections.subtitle")} />
-      <p className="mb-6 rounded-xl border border-violet/30 bg-violet/5 px-4 py-3 text-sm text-muted">
-        <FlaskConical size={14} className="mr-1.5 inline text-violet" aria-hidden="true" />
-        {t("connections.mockBanner")}
-      </p>
 
       <div className="space-y-8">
         {GROUPS.map((group) => {
@@ -211,11 +207,11 @@ function ConnectionCard({
   const id = conn.id;
   // A stored record exists (including expired / failed / revoked): details and management actions apply.
   const hasRecord = hasConnectionRecord(conn);
-  // "Connected" in the UI sense: a verified live connector, or a labelled simulation. Never expired/failed.
-  const connected = isLiveConnected(conn.status) || isMockAuthorized(conn.status);
+  // Connected only means a verified live connector — leftover mock rows are not treated as success.
+  const connected = isLiveConnected(conn.status);
   const tone = statusTone(conn.status);
-  const canConnect = !IN_PROGRESS_OR_ACTIVE.has(conn.status);
-  const showTestOnly = conn.is_mock && hasRecord;
+  const canConnect = !IN_PROGRESS_OR_ACTIVE.has(conn.status) && !isMockAuthorized(conn.status);
+  const leftoverMock = isMockAuthorized(conn.status) || (conn.is_mock && hasRecord);
   const verifiedLabel = conn.last_verified_at
     ? dateFmt.format(new Date(conn.last_verified_at))
     : t("connections.neverVerified");
@@ -248,9 +244,9 @@ function ConnectionCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold">{conn.name}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            {showTestOnly && (
+            {leftoverMock && (
               <Badge tone="amber" className="uppercase">
-                <span title={t("connections.testOnlyHelp")}>{t("connections.testOnly")}</span>
+                <span title={t("connections.testOnlyHelp")}>{t("connections.legacyMock")}</span>
               </Badge>
             )}
             <Badge tone={tone}>
@@ -351,7 +347,6 @@ function ConnectionCard({
                   {ping.category && (
                     <Badge tone={healthTone(ping.category)}>{healthCategoryLabel(t, ping.category)}</Badge>
                   )}
-                  {conn.is_mock && <span className="text-muted">{t("connections.health.simulated")}</span>}
                   {ping.checked_at && <span className="text-muted">· {dateFmt.format(new Date(ping.checked_at))}</span>}
                 </dd>
               </div>
@@ -372,29 +367,29 @@ function ConnectionCard({
         )}
 
         <div className="mt-3 flex flex-wrap gap-2">
+          {leftoverMock && id && (
+            <button
+              type="button"
+              className="vl-btn-ghost !py-1.5 !text-xs text-danger"
+              disabled={working}
+              onClick={() => go("disconnect", () => api.connectionsDisconnect(id))}
+            >
+              {mine("disconnect") ? t("connections.working") : t("connections.removeLegacyMock")}
+            </button>
+          )}
           {canConnect && (
-            <>
-              <button
-                type="button"
-                className="vl-btn-ghost !py-1.5 !text-xs"
-                disabled={working}
-                onClick={() => go("connect", () => api.connectionsConnect(key, { mode: "mock" }))}
-              >
-                {mine("connect")
-                  ? t("connections.working")
-                  : hasRecord
-                    ? t("connections.reconnectMock")
-                    : t("connections.connectMock")}
-              </button>
-              <button
-                type="button"
-                className="vl-btn-ghost !py-1.5 !text-xs"
-                disabled={working}
-                onClick={() => go("connect-live", () => api.connectionsConnect(key, { mode: "live" }))}
-              >
-                {mine("connect-live") ? t("connections.working") : t("connections.connectLive")}
-              </button>
-            </>
+            <button
+              type="button"
+              className="vl-btn-ghost !py-1.5 !text-xs"
+              disabled={working}
+              onClick={() => go("connect-live", () => api.connectionsConnect(key, { mode: "live" }))}
+            >
+              {mine("connect-live")
+                ? t("connections.working")
+                : hasRecord
+                  ? t("connections.reconnect")
+                  : t("connections.connect")}
+            </button>
           )}
           {profileUrl && (
             <a

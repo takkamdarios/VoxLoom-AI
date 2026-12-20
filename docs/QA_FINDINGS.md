@@ -1,5 +1,7 @@
 # QA Findings — War Room / Connections sprint
 
+> **Reader note:** Historical defect log from the War Room / Connections sprint. Most items below were **repaired in that sprint**. Current truth: [STATUS.md](./STATUS.md). Hub: [README.md](./README.md).
+
 **Branch:** master (local working tree with i18n/theme changes)  
 **Date:** 2026-12-20  
 **Severity:** P0 critical · P1 high · P2 medium · P3 low

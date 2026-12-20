@@ -26,7 +26,8 @@ def auth(client, demo_user):
 
 
 def _connect(client, headers, provider="tiktok", **body):
-    return client.post(f"/connections/{provider}/connect", json=body or None, headers=headers)
+    payload = {"mode": "mock", **body}
+    return client.post(f"/connections/{provider}/connect", json=payload, headers=headers)
 
 
 def test_list_returns_every_provider_disconnected_by_default(client, auth):
@@ -196,7 +197,7 @@ def test_workspace_isolation(client, auth, demo_user, db_session):
     assert client.get("/connections", headers=auth).status_code == 403
 
     # Same provider connects independently in B.
-    b = client.post("/connections/tiktok/connect", headers=other).json()["connection"]
+    b = _connect(client, other).json()["connection"]
     assert b["id"] != cid
     # ...and A's row is untouched.
     client.post("/auth/login", json={"email": "demo@example.com", "password": "demo-password-change-me"})

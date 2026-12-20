@@ -51,7 +51,6 @@ export function OverviewDashboard() {
   const { workspace: ws, demo_metrics: demo } = data;
   const connections = Object.entries(data.connection_summary);
   const liveCount = connections.filter(([, s]) => isLiveConnected(s)).length;
-  const mockCount = connections.filter(([, s]) => s === "mock_authorized").length;
   const filteredConnections = filters.platforms.length
     ? connections.filter(([key]) => filters.platforms.includes(key))
     : connections;
@@ -82,7 +81,7 @@ export function OverviewDashboard() {
         <Stat
           label={t("overview.connectedPlatforms")}
           value={liveCount}
-          hint={`${t("overview.ofAvailable", { count: connections.length })}${mockCount > 0 ? ` · ${t("overview.testOnlyCount", { count: mockCount })}` : ""}`}
+          hint={t("overview.ofAvailable", { count: connections.length })}
           tone="emerald"
         />
       </div>

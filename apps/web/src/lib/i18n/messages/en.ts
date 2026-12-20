@@ -164,7 +164,6 @@ export const en = {
     yourRole: "Your role",
     connectedPlatforms: "Connected platforms",
     ofAvailable: "of {count} available",
-    testOnlyCount: "{count} test-only (mock) — not counted as connected",
     connections: "Connections",
     noConnections:
       "No platform is connected. Connect an account to see metrics, publish and sync your inbox.",
@@ -370,10 +369,8 @@ export const en = {
   connections: {
     title: "Connections",
     subtitle:
-      "Social, AI-provider, media and notification connectors. Status comes from the API — only a verified live connector is ever shown as connected. Mock connections are simulations and labelled TEST ONLY.",
+      "Social, AI, media, and notification providers. Connect when official apps and credentials are ready — disconnected until then is the honest default.",
     loading: "Loading connections",
-    mockBanner:
-      "No live connector is implemented yet. “Connect (mock)” simulates the lifecycle locally with no external call and never produces a verified connection.",
     group: {
       social: "Social",
       intelligence: "Intelligence",
@@ -383,7 +380,7 @@ export const en = {
     status: {
       disconnected: "Disconnected",
       connecting: "Connecting",
-      mock_authorized: "Mock authorized",
+      mock_authorized: "Legacy test row",
       authorized_read_only: "Authorized (read-only)",
       verified_write: "Verified (write)",
       needs_permission: "Needs permission",
@@ -392,17 +389,17 @@ export const en = {
       revoked: "Revoked",
       unavailable: "Unavailable",
     },
-    testOnly: "TEST ONLY",
-    testOnlyHelp: "Simulated connection (TESTED_MOCK). No real account is linked and nothing is published or read.",
+    legacyMock: "LEGACY",
+    testOnlyHelp: "Old local test row. It is not a live account — remove it.",
+    removeLegacyMock: "Remove test row",
     capabilities: "Capabilities",
     noCapabilities: "None granted",
     lastVerified: "Last verified",
     neverVerified: "Never verified",
     expiresAt: "Expires",
     failureReason: "Reason",
-    connectMock: "Connect (mock)",
-    connectLive: "Connect (live)",
-    reconnectMock: "Reconnect (mock)",
+    connect: "Connect",
+    reconnect: "Reconnect",
     test: "Test",
     refresh: "Refresh",
     disconnect: "Disconnect",
@@ -412,10 +409,10 @@ export const en = {
     loadFailed: "Could not load connections.",
     requestFailed: "Request failed.",
     blockedExternal:
-      "Live {provider} connection is blocked: required credentials are not configured on the server. Nothing was connected.",
+      "Connecting {provider} is blocked: required credentials are not configured on the server. Nothing was connected.",
     blockedMissing: "Missing configuration: {names}",
     liveNotImplemented:
-      "A live {provider} connector is not implemented yet. Nothing was connected and no success is claimed.",
+      "A {provider} connector is not implemented yet. Nothing was connected and no success is claimed.",
     actionsFor: "Actions for {provider}",
     sync: "Sync / refresh",
     permissions: "Permissions",
@@ -424,7 +421,6 @@ export const en = {
     health: {
       label: "Health",
       ping: "{ms} ms",
-      simulated: "(simulated)",
       ok: "OK",
       auth_failure: "Authorization failed",
       timeout: "Timed out",

@@ -1,5 +1,7 @@
 # QA cleanup verification
 
+> **Reader note:** How disposable QA/demo data is kept out of normal startups. Everyday operators can skip this; developers running `qa:seed` should read it. Hub: [README.md](./README.md).
+
 **Date:** 2026-12-20  
 **Goal:** Leave the normal application without disposable QA/demo fixture data while preserving the 35 system agents, schema, and automated tests.
 

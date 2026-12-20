@@ -1,5 +1,7 @@
 # Production UI / Connections / Permissions — evidence
 
+> **Reader note:** Sprint evidence for auditors. For day-to-day setup, use [GETTING_STARTED.md](./GETTING_STARTED.md) and [STATUS.md](./STATUS.md). Hub: [README.md](./README.md).
+
 **Date:** 2026-12-20  
 **Prompt:** `docs/VoxLoom_AI_Cursor_Production_UI_Connections_and_Permissions_Prompt.md`
 

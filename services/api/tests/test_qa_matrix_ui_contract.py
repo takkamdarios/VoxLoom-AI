@@ -108,7 +108,7 @@ def test_ui_contract_response_shapes_cover_typescript_required_fields(ui):
     c, h = ui.c, ui.h
     conv = c.post("/war-room/conversations", json={"title": "Shape", "kind": "war_room"}, headers=h).json()
     posted = c.post(f"/war-room/conversations/{conv['id']}/messages", json={"body": "@radar hi"}, headers=h).json()
-    conn = c.post("/connections/tiktok/connect", headers=h).json()
+    conn = c.post("/connections/tiktok/connect", json={"mode": "mock"}, headers=h).json()
     samples = {
         "Conversation": conv,
         "WarRoomMessage": posted["message"],
@@ -192,7 +192,7 @@ def test_provider_contract_mock_lifecycle_and_live_blocker(ui, spec, monkeypatch
     row = next(i for i in c.get("/connections", headers=h).json() if i["provider_key"] == spec.key)
     assert (row["id"], row["status"], row["group"], row["name"]) == (None, "disconnected", spec.group, spec.name)
 
-    res = c.post(f"/connections/{spec.key}/connect", headers=h).json()
+    res = c.post(f"/connections/{spec.key}/connect", json={"mode": "mock"}, headers=h).json()
     conn = res["connection"]
     assert res["ok"] is True and res["mode"] == "TESTED_MOCK" and res["transitions"] == ["connecting", "mock_authorized"]
     assert (conn["status"], conn["is_mock"], conn["live_usable"], conn["mode"]) == ("mock_authorized", True, False, "TESTED_MOCK")

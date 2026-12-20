@@ -178,7 +178,7 @@ export const api = {
   connectionsConnect: (providerKey: string, opts: ConnectOptions = {}, workspaceId?: string) =>
     apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(providerKey)}/connect`, {
       method: "POST",
-      body: { mode: opts.mode ?? "mock", ...(opts.simulate ? { simulate: opts.simulate } : {}) },
+      body: { mode: opts.mode ?? "live", ...(opts.simulate ? { simulate: opts.simulate } : {}) },
       workspaceId,
     }),
   connectionsTest: (id: string, workspaceId?: string) =>

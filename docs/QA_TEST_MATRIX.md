@@ -1,5 +1,7 @@
 # VoxLoom AI — QA test matrix (120 scenarios)
 
+> **Reader note:** Full scenario ledger (PASS / SKIPPED / BLOCKED). Skips and blocks are **honest**, not silent greens. Day-to-day testing: [TEST_PLAN.md](./TEST_PLAN.md). Hub: [README.md](./README.md).
+
 Generated 2026-12-20 from the JUnit result of `python -m pytest -q --tb=line` (commit `c91bb1c` + local working tree).
 Source of truth: `services/api/tests/test_qa_matrix.py` (one `test_<ID>_*` function per scenario). Spec: `docs/VoxLoom_AI_Cursor_QA_and_War_Room_Redesign_Prompt.md` §5.
 

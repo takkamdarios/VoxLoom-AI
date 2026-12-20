@@ -38,7 +38,7 @@ Simulation = Literal["failed", "needs_permission", "expired", "revoked"]
 
 
 class ConnectIn(BaseModel):
-    mode: Literal["mock", "live"] = "mock"
+    mode: Literal["mock", "live"] = "live"
     # Mock-only QA hooks: force a non-happy outcome without any external call.
     simulate: Simulation | None = None
     qa_run_id: str | None = None

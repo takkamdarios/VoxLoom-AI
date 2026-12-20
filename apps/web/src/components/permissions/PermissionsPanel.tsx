@@ -120,7 +120,7 @@ export function PermissionsPanel() {
               <option key={c.id} value={c.id ?? ""}>
                 {c.name}
                 {c.display_name && c.display_name !== c.name ? ` — ${c.display_name}` : ""}
-                {c.is_mock ? ` (${t("connections.testOnly")})` : ""}
+                {c.is_mock ? ` (${t("connections.legacyMock")})` : ""}
               </option>
             ))}
           </select>

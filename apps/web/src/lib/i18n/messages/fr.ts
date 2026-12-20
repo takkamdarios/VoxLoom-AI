@@ -166,7 +166,6 @@ export const fr: MessageTree = {
     yourRole: "Votre rôle",
     connectedPlatforms: "Plateformes connectées",
     ofAvailable: "sur {count} disponibles",
-    testOnlyCount: "{count} en test (mock) — non comptées comme connectées",
     connections: "Connexions",
     noConnections:
       "Aucune plateforme n’est connectée. Connectez un compte pour voir vos métriques, publier et synchroniser votre boîte de réception.",
@@ -373,10 +372,8 @@ export const fr: MessageTree = {
   connections: {
     title: "Connexions",
     subtitle:
-      "Connecteurs sociaux, IA, média et notifications. Le statut vient de l’API — seul un connecteur live vérifié est affiché comme connecté. Les connexions mock sont des simulations, marquées TEST UNIQUEMENT.",
+      "Fournisseurs sociaux, IA, média et notifications. Connectez-les lorsque les apps officielles et les identifiants sont prêts — déconnecté est l’état honnête par défaut.",
     loading: "Chargement des connexions",
-    mockBanner:
-      "Aucun connecteur live n’est encore implémenté. « Connecter (mock) » simule le cycle de vie localement, sans appel externe, et ne produit jamais de connexion vérifiée.",
     group: {
       social: "Réseaux sociaux",
       intelligence: "Intelligence",
@@ -386,7 +383,7 @@ export const fr: MessageTree = {
     status: {
       disconnected: "Déconnecté",
       connecting: "Connexion en cours",
-      mock_authorized: "Autorisé (mock)",
+      mock_authorized: "Ancienne ligne de test",
       authorized_read_only: "Autorisé (lecture seule)",
       verified_write: "Vérifié (écriture)",
       needs_permission: "Permission requise",
@@ -395,18 +392,17 @@ export const fr: MessageTree = {
       revoked: "Révoqué",
       unavailable: "Indisponible",
     },
-    testOnly: "TEST UNIQUEMENT",
-    testOnlyHelp:
-      "Connexion simulée (TESTED_MOCK). Aucun compte réel n’est lié et rien n’est publié ni lu.",
+    legacyMock: "ANCIEN",
+    testOnlyHelp: "Ancienne ligne de test locale. Ce n’est pas un compte réel — supprimez-la.",
+    removeLegacyMock: "Supprimer la ligne de test",
     capabilities: "Capacités",
     noCapabilities: "Aucune accordée",
     lastVerified: "Dernière vérification",
     neverVerified: "Jamais vérifié",
     expiresAt: "Expire",
     failureReason: "Raison",
-    connectMock: "Connecter (mock)",
-    connectLive: "Connecter (live)",
-    reconnectMock: "Reconnecter (mock)",
+    connect: "Connecter",
+    reconnect: "Reconnecter",
     test: "Tester",
     refresh: "Actualiser",
     disconnect: "Déconnecter",
@@ -416,10 +412,10 @@ export const fr: MessageTree = {
     loadFailed: "Impossible de charger les connexions.",
     requestFailed: "Échec de la requête.",
     blockedExternal:
-      "La connexion live à {provider} est bloquée : les identifiants requis ne sont pas configurés sur le serveur. Rien n’a été connecté.",
+      "La connexion à {provider} est bloquée : les identifiants requis ne sont pas configurés sur le serveur. Rien n’a été connecté.",
     blockedMissing: "Configuration manquante : {names}",
     liveNotImplemented:
-      "Un connecteur live pour {provider} n’est pas encore implémenté. Rien n’a été connecté et aucun succès n’est revendiqué.",
+      "Un connecteur pour {provider} n’est pas encore implémenté. Rien n’a été connecté et aucun succès n’est revendiqué.",
     actionsFor: "Actions pour {provider}",
     sync: "Synchroniser / actualiser",
     permissions: "Autorisations",
@@ -428,7 +424,6 @@ export const fr: MessageTree = {
     health: {
       label: "Santé",
       ping: "{ms} ms",
-      simulated: "(simulé)",
       ok: "OK",
       auth_failure: "Autorisation refusée",
       timeout: "Délai dépassé",

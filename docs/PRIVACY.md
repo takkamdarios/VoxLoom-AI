@@ -1,22 +1,45 @@
-# VoxLoom AI — Privacy (GDPR/RGPD)
+# Privacy (GDPR / RGPD)
 
-Privacy by design for EU/Belgian users. Guardian assists; does **not** certify legal compliance.
+Privacy **by design** for EU/Belgian operators and creators.  
+**Guardian** (agent) can assist with drafts; it does **not** certify legal compliance.
 
-## Principles
+## Principles (plain language)
 
-- Documented purposes and lawful bases (templates require human legal review)  
-- Data minimization before LLM calls  
-- Tenant isolation everywhere (API, DB, jobs, storage, events)  
-- Conservative retention defaults; shorter of platform/legal limits  
-- Rights: access, correction, export, deletion, restriction, objection  
-- No follower off-page surveillance; no sensitive-attribute targeting  
+| Principle | Practice |
+|-----------|----------|
+| Purpose limitation | Document why data is processed; templates need human legal review |
+| Minimization | Send the least data necessary into any LLM or connector |
+| Isolation | Workspace boundaries in API, DB, jobs, storage, and events |
+| Retention | Conservative defaults; shorter of platform vs legal limits |
+| Rights | Access, correction, export, deletion, restriction, objection |
+| No dark patterns | No follower off-page surveillance; no sensitive-attribute targeting |
 
-## Phase 1 delivered
+## What exists in the product today
 
-- Workspace scoping on all tenant models  
-- Privacy route scaffolding + processing-register placeholders marked for legal review  
-- Redaction hooks planned for War Room / notifications (Phase 2+)
+| Capability | Notes |
+|------------|--------|
+| Workspace scoping | All tenant models filtered by `workspace_id` |
+| Privacy route | UI scaffolding + processing-register placeholders |
+| Role / permission limits | No destructive `delete_*` social actions in default matrix |
+| Honest connectors | Mock vs live clearly separated |
 
-## Not claimed
+## What is **not** claimed
 
-Legal notices, DPIA, DPAs, and controller/processor determinations require human counsel.
+- DPIA completion  
+- Signed DPAs  
+- Final controller/processor determinations  
+- “GDPR certified” marketing language  
+
+Those require **human counsel**. Engineering keeps the doors closed; lawyers write the notices.
+
+## Operator tips
+
+1. Prefer local/mock modes until a DPA and retention schedule exist for your org.  
+2. Do not paste personal data of real followers into War Room prompts casually.  
+3. When enabling live connectors, review each scope against a written purpose.
+
+## Related
+
+- [SECURITY.md](./SECURITY.md)  
+- [PRODUCT_SPEC.md](./PRODUCT_SPEC.md)  
+- [INTEGRATIONS.md](./INTEGRATIONS.md)  
