@@ -1,0 +1,15 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>VoxLoom AI</title>
+  <rect width="64" height="64" rx="14" fill="#090E18"/>
+  <g transform="translate(2 8) scale(0.3)">
+  <g fill="none" stroke="#00D9DA" stroke-width="9" stroke-linecap="round">
+    <path d="M47.8 22 A78 78 0 0 0 47.8 138"/>
+    <path d="M66.5 42.8 A50 50 0 0 0 66.5 117.2"/>
+    <path d="M152.2 22 A78 78 0 0 1 152.2 138"/>
+    <path d="M133.5 42.8 A50 50 0 0 1 133.5 117.2"/>
+  </g>
+  <path d="M100 52 Q106 74 128 80 Q106 86 100 108 Q94 86 72 80 Q94 74 100 52 Z" fill="#10E59A"/>
+  </g>
+</svg>
+
+

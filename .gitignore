@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Build
+dist/
+build/
+.next/
+out/
+*.egg-info/
+.eggs/
+*.egg
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+playwright-report/
+test-results/
+.turbo/
+
+# Media / local storage
+storage/
+*.mp4
+!fixtures/**/*.mp4
+
+# Secrets / keys
+*.pem
+*.key
+secrets/
+
+# Kit extract (reference only)
+_kit_extract/
+
+# Logs
+*.log
+logs/

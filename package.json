@@ -1,0 +1,25 @@
+{
+  "name": "voxloom-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VoxLoom AI — multi-tenant AI social-media operating system",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @voxloom/web dev",
+    "build:web": "pnpm --filter @voxloom/web build",
+    "lint:web": "pnpm --filter @voxloom/web lint",
+    "typecheck:web": "pnpm --filter @voxloom/web typecheck",
+    "test:web": "pnpm --filter @voxloom/web test",
+    "dev:api": "cd services/api && python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8010",
+    "test:api": "cd services/api && python -m pytest -q",
+    "db:migrate": "cd services/api && alembic upgrade head",
+    "db:seed": "cd services/api && python -m app.scripts.seed",
+    "compose:up": "docker compose -f infra/compose/docker-compose.yml up -d",
+    "compose:down": "docker compose -f infra/compose/docker-compose.yml down",
+    "compose:logs": "docker compose -f infra/compose/docker-compose.yml logs -f"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  }
+}

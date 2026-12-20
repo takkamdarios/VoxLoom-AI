@@ -1,0 +1,169 @@
+"use client";
+
+import clsx from "clsx";
+import { Bell, Check, ChevronsUpDown, LogOut, Menu, Search, Settings, User } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from "@/lib/auth-context";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { Badge } from "@/components/ui/primitives";
+
+export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () => void; onOpenMobileNav: () => void }) {
+  const { user, workspaces, workspace, setWorkspaceId, logout } = useAuth();
+  const initials = (user?.display_name ?? "?")
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-bg/80 px-4 backdrop-blur-xl md:px-6">
+      <button
+        type="button"
+        className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
+        onClick={onOpenMobileNav}
+        aria-label="Open navigation"
+      >
+        <Menu size={20} />
+      </button>
+
+      {/* Search → command palette */}
+      <button
+        type="button"
+        onClick={onOpenPalette}
+        className="group flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border bg-surface/70 px-3.5 text-left text-sm text-muted transition hover:border-cyan/40 md:max-w-md"
+        aria-label="Search or jump to…"
+      >
+        <Search size={16} aria-hidden="true" />
+        <span className="flex-1 truncate">Search or jump to…</span>
+        <kbd className="hidden rounded-md border bg-bg/60 px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline">Ctrl K</kbd>
+      </button>
+
+      <div className="ml-auto flex items-center gap-2">
+        {/* Workspace selector */}
+        <Dropdown
+          label="Workspaces"
+          trigger={({ open, toggle }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              className="flex h-10 max-w-[220px] items-center gap-2 rounded-xl border bg-surface/70 px-3 text-sm transition hover:border-cyan/40"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald" aria-hidden="true" />
+              <span className="hidden truncate font-medium sm:inline">{workspace?.name ?? "No workspace"}</span>
+              {workspace?.is_demo && <Badge tone="amber" className="hidden uppercase md:inline-flex">Demo</Badge>}
+              <ChevronsUpDown size={14} className="shrink-0 text-muted" aria-hidden="true" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <div className="max-h-80 overflow-y-auto">
+              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Workspaces</div>
+              {workspaces.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">No workspaces found.</p>}
+              {workspaces.map((w) => (
+                <button
+                  key={w.id}
+                  role="menuitemradio"
+                  aria-checked={w.id === workspace?.id}
+                  type="button"
+                  onClick={() => {
+                    setWorkspaceId(w.id);
+                    close();
+                  }}
+                  className={clsx(
+                    "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition hover:bg-bg/60",
+                    w.id === workspace?.id && "bg-bg/40",
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{w.name}</span>
+                    <span className="block truncate text-xs text-muted">{w.role ?? "member"}</span>
+                  </span>
+                  {w.is_demo && <Badge tone="amber" className="uppercase">Demo</Badge>}
+                  {w.id === workspace?.id && <Check size={14} className="text-emerald" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </Dropdown>
+
+        {/* Notifications */}
+        <Dropdown
+          label="Notifications"
+          trigger={({ toggle, open }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              aria-label="Notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl border bg-surface/70 text-muted transition hover:border-cyan/40 hover:text-fg"
+            >
+              <Bell size={17} />
+            </button>
+          )}
+          panelClassName="w-80"
+        >
+          {(close) => (
+            <div className="p-3">
+              <p className="text-sm font-semibold">Notifications</p>
+              <p className="mt-2 text-sm text-muted">
+                No notifications. Delivery (in-app, email, WhatsApp) arrives in Phase 5 — nothing is simulated here.
+              </p>
+              <Link href="/notifications" onClick={close} className="mt-3 inline-block text-xs font-semibold text-cyan hover:underline">
+                Open notifications
+              </Link>
+            </div>
+          )}
+        </Dropdown>
+
+        {/* Profile */}
+        <Dropdown
+          label="Profile"
+          trigger={({ toggle, open }) => (
+            <button
+              type="button"
+              onClick={toggle}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              aria-label="Profile menu"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald to-cyan text-sm font-bold text-bg"
+            >
+              {initials || <User size={16} />}
+            </button>
+          )}
+        >
+          {(close) => (
+            <div>
+              <div className="border-b px-3 py-2.5">
+                <p className="truncate text-sm font-semibold">{user?.display_name}</p>
+                <p className="truncate text-xs text-muted">{user?.email}</p>
+              </div>
+              <Link
+                href="/settings"
+                onClick={close}
+                role="menuitem"
+                className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-fg"
+              >
+                <Settings size={15} /> Settings
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  void logout();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-danger"
+              >
+                <LogOut size={15} /> Sign out
+              </button>
+            </div>
+          )}
+        </Dropdown>
+      </div>
+    </header>
+  );
+}

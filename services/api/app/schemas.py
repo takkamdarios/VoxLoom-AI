@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from pydantic import BaseModel, EmailStr, Field
+
+
+class HealthOut(BaseModel):
+    status: str
+    app: str
+    env: str
+    external_writes_enabled: bool
+
+
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=200)
+    workspace_name: str = Field(min_length=1, max_length=200)
+    timezone: str = "Europe/Brussels"
+    locale: str = "en"
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    email: EmailStr
+    display_name: str
+    locale: str
+
+    model_config = {"from_attributes": True}
+
+
+class WorkspaceOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    timezone: str
+    is_demo: bool
+    role: str | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class MembershipOut(BaseModel):
+    workspace: WorkspaceOut
+    role: str
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    workspaces: list[WorkspaceOut]
+
+
+class CreatorProfileIn(BaseModel):
+    brand_name: str
+    niche: str | None = None
+    goals: str | None = None
+    tone: str | None = None
+    formality: str | None = None
+    language: str = "en"
+    allowed_topics: list[str] = Field(default_factory=list)
+    style_notes: str | None = None
+    approval_required: bool = True
+
+
+class CreatorProfileOut(CreatorProfileIn):
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    version: int
+    is_current: bool
+
+    model_config = {"from_attributes": True}
+
+
+class VocabularyRuleIn(BaseModel):
+    forbidden_words: list[str] = Field(default_factory=list)
+    replacements: dict[str, str] = Field(default_factory=dict)
+    preferred_vocabulary: list[str] = Field(default_factory=list)
+    emoji_policy: str | None = None
+    hashtag_policy: str | None = None
+    platform_overrides: dict[str, Any] = Field(default_factory=dict)
+
+
+class VocabularyRuleOut(VocabularyRuleIn):
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    version: int
+    is_current: bool
+
+    model_config = {"from_attributes": True}
+
+
+class VocabCheckIn(BaseModel):
+    text: str
+    platform: str | None = None
+
+
+class VocabHit(BaseModel):
+    term: str
+    start: int
+    end: int
+    replacement: str | None = None
+
+
+class VocabCheckOut(BaseModel):
+    ok: bool
+    hits: list[VocabHit]
+
+
+class AgentOut(BaseModel):
+    id: uuid.UUID
+    agent_key: str
+    name: str
+    department: str
+    role_description: str
+    version: str
+    allowed_tools: list[Any]
+    model_profile: str
+    supervisor_key: str | None
+    requires_review: bool
+    max_iterations: int
+    timeout_seconds: int
+    budget_tokens: int
+    sort_order: int
+    runtime_status: str = "idle"
+    open_tasks: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class AgentTaskOut(BaseModel):
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    agent_key: str
+    title: str
+    status: str
+    runtime_status: str
+    result_summary: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class DemoDayMetric(BaseModel):
+    day_index: int
+    views: int
+
+
+class DemoMetricsOut(BaseModel):
+    label: str
+    workspace_slug: str
+    is_demo: bool
+    daily_views: list[DemoDayMetric]
+    total_views: int
+    likes: int
+    comments: int
+    shares: int
+    interactions: int
+    engagement_by_views_pct: float
+    actionable_comments: int
+    answered_comments: int
+    reply_rate_pct: float
+    pending_actions: int
+    provenance: str
+    disclaimer: str
+
+
+class OverviewOut(BaseModel):
+    workspace: WorkspaceOut
+    agent_count: int
+    open_tasks: int
+    demo_metrics: DemoMetricsOut | None
+    connection_summary: dict[str, str]

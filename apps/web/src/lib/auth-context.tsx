@@ -1,0 +1,94 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api, ApiError } from "./api";
+import type { Me, User, Workspace } from "./types";
+import { resolveWorkspaceId, setStoredWorkspaceId } from "./workspace-storage";
+
+type Status = "loading" | "authenticated" | "error";
+
+interface AuthContextValue {
+  status: Status;
+  error: string | null;
+  user: User | null;
+  workspaces: Workspace[];
+  workspaceId: string | null;
+  workspace: Workspace | null;
+  setWorkspaceId: (id: string) => void;
+  logout: () => Promise<void>;
+  reload: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [status, setStatus] = useState<Status>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [workspaceId, setWsId] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setStatus("loading");
+    api
+      .me(ctrl.signal)
+      .then((data) => {
+        setMe(data);
+        setWsId(resolveWorkspaceId(data.workspaces));
+        setError(null);
+        setStatus("authenticated");
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (err instanceof ApiError && err.status === 401) {
+          const next = window.location.pathname + window.location.search;
+          router.replace(`/login?next=${encodeURIComponent(next)}`);
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Could not load your session.");
+        setStatus("error");
+      });
+    return () => ctrl.abort();
+  }, [router, nonce]);
+
+  const setWorkspaceId = useCallback((id: string) => {
+    setStoredWorkspaceId(id);
+    setWsId(id);
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* cookie may already be invalid — continue to login */
+    }
+    setStoredWorkspaceId(null);
+    router.replace("/login");
+  }, [router]);
+
+  const value = useMemo<AuthContextValue>(() => {
+    const workspaces = me?.workspaces ?? [];
+    return {
+      status,
+      error,
+      user: me?.user ?? null,
+      workspaces,
+      workspaceId,
+      workspace: workspaces.find((w) => w.id === workspaceId) ?? null,
+      setWorkspaceId,
+      logout,
+      reload: () => setNonce((n) => n + 1),
+    };
+  }, [status, error, me, workspaceId, setWorkspaceId, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx;
+}

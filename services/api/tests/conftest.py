@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import os
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+os.environ.setdefault("AUTH_SECRET", "test-secret")
+os.environ.setdefault("DEMO_WORKSPACE_ENABLED", "true")
+
+from app.agents.registry import AGENTS
+from app.db import Base, get_db
+from app.main import app
+from app.models.agent import AgentDefinition
+from app.models.user import Membership, Role, User, Workspace
+from app.security import hash_password
+
+
+@pytest.fixture()
+def db_engine():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    yield engine
+    Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture()
+def db_session(db_engine):
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+    session = Session()
+    for spec in AGENTS:
+        session.add(
+            AgentDefinition(
+                id=uuid.uuid4(),
+                agent_key=spec["agent_key"],
+                name=spec["name"],
+                department=spec["department"],
+                role_description=spec["role_description"],
+                system_instruction=spec["system_instruction"],
+                allowed_tools=spec["allowed_tools"],
+                supervisor_key=spec.get("supervisor_key"),
+                requires_review=spec.get("requires_review", True),
+                sort_order=spec["sort_order"],
+                input_schema={},
+                output_schema={},
+            )
+        )
+    session.commit()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture()
+def client(db_session):
+    def _override():
+        try:
+            yield db_session
+        finally:
+            pass
+
+    app.dependency_overrides[get_db] = _override
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def demo_user(db_session):
+    user = User(
+        id=uuid.uuid4(),
+        email="demo@example.com",
+        password_hash=hash_password("demo-password-change-me"),
+        display_name="Demo Creator",
+    )
+    workspace = Workspace(
+        id=uuid.uuid4(),
+        name="VoxLoom DEMO",
+        slug="demo",
+        timezone="Europe/Brussels",
+        is_demo=True,
+    )
+    other = Workspace(
+        id=uuid.uuid4(),
+        name="Other",
+        slug="other",
+        timezone="Europe/Brussels",
+        is_demo=False,
+    )
+    db_session.add_all([user, workspace, other])
+    db_session.flush()
+    db_session.add(Membership(id=uuid.uuid4(), workspace_id=workspace.id, user_id=user.id, role=Role.owner))
+    db_session.commit()
+    return {"user": user, "workspace": workspace, "other": other}
