@@ -74,7 +74,8 @@ function messageFromDetail(detail: unknown, fallback: string): string {
 export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const workspaceId = opts.workspaceId === undefined ? getStoredWorkspaceId() : opts.workspaceId;
-  if (workspaceId) headers["X-Workspace-Id"] = workspaceId;
+  // Never send an empty header — FastAPI returns 422 UUID parse errors that look like "broken API".
+  if (workspaceId && workspaceId.trim()) headers["X-Workspace-Id"] = workspaceId.trim();
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;

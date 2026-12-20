@@ -98,7 +98,7 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
                  ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"), "WhatsApp Business sender required."),
     ProviderSpec("email", "Email", "notifications", ("message_send",),
                  ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"), "SMTP credentials required."),
-    ProviderSpec("in_app", "In-app", "notifications", ("message_send",), (), "Delivery arrives in Phase 5."),
+    ProviderSpec("in_app", "In-app", "notifications", ("message_send",), (), "In-app delivery uses the Alerts center once events are emitted."),
 )
 
 PROVIDER_INDEX: dict[str, ProviderSpec] = {p.key: p for p in PROVIDERS}
