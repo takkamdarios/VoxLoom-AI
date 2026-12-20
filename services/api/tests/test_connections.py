@@ -224,6 +224,26 @@ def test_live_with_credentials_still_never_claims_success(client, auth, monkeypa
     assert "test-placeholder" not in res.text
 
 
+def test_live_in_app_connect_test_disconnect_roundtrip(client, auth, db_session):
+    res = _connect(client, auth, provider="in_app", mode="live")
+    assert res.status_code == 200
+    body = res.json()
+    conn = body["connection"]
+    assert body["ok"] is True and body["mode"] == "LIVE"
+    assert conn["status"] == "verified_write"
+    assert conn["is_mock"] is False and conn["live_usable"] is True
+    assert "message_send" in conn["capabilities"]
+    assert db_session.query(ConnectionAccount).filter_by(is_mock=False).count() == 1
+
+    tested = client.post(f"/connections/{conn['id']}/test", headers=auth).json()
+    assert tested["ok"] is True and tested["category"] == "ok"
+    assert tested["connection"]["live_usable"] is True
+
+    gone = client.post(f"/connections/{conn['id']}/disconnect", headers=auth).json()["connection"]
+    assert gone["status"] == "disconnected"
+    assert gone["live_usable"] is False
+
+
 def test_overview_summary_reflects_honest_statuses(client, auth):
     base = client.get("/overview", headers=auth).json()["connection_summary"]
     assert set(base) == {p.key for p in PROVIDERS}

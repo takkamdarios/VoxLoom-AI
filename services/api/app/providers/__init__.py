@@ -10,7 +10,13 @@ from app.providers.base import (
     ProviderSpec,
 )
 from app.providers.mock import MockProviderAdapter
-from app.providers.registry import get_adapter, get_spec, live_adapter_available, missing_live_credentials
+from app.providers.registry import (
+    get_adapter,
+    get_live_adapter,
+    get_spec,
+    live_adapter_available,
+    missing_live_credentials,
+)
 
 __all__ = [
     "GROUP_ORDER",
@@ -24,6 +30,7 @@ __all__ = [
     "ProviderAdapter",
     "ProviderSpec",
     "get_adapter",
+    "get_live_adapter",
     "get_spec",
     "live_adapter_available",
     "missing_live_credentials",

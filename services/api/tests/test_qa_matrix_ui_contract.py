@@ -205,15 +205,26 @@ def test_provider_contract_mock_lifecycle_and_live_blocker(ui, spec, monkeypatch
     before = ui.db.query(ConnectionAccount).count()
 
     live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
-    if spec.live_env:
-        assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
-        assert set(live.json()["detail"]["missing_credentials"]) == set(spec.live_env)
-        for name in spec.live_env:
-            monkeypatch.setenv(name, f"qa-canary-{uuid.uuid4().hex}")
-        live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
-    assert live.status_code == 501 and live.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
-    assert "qa-canary-" not in live.text
-    assert ui.db.query(ConnectionAccount).count() == before  # a live attempt never creates/changes a row
+    if spec.key == "in_app":
+        # In-app is the one live adapter that can complete without external OAuth apps.
+        assert live.status_code == 200
+        body = live.json()
+        assert body["ok"] is True and body["mode"] == "LIVE"
+        assert body["connection"]["status"] == "verified_write"
+        assert body["connection"]["is_mock"] is False and body["connection"]["live_usable"] is True
+        cid = body["connection"]["id"]
+        assert c.post(f"/connections/{cid}/test", headers=h).json()["ok"] is True
+        assert c.post(f"/connections/{cid}/disconnect", headers=h).json()["connection"]["status"] == "disconnected"
+    else:
+        if spec.live_env:
+            assert live.status_code == 503 and live.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
+            assert set(live.json()["detail"]["missing_credentials"]) == set(spec.live_env)
+            for name in spec.live_env:
+                monkeypatch.setenv(name, f"qa-canary-{uuid.uuid4().hex}")
+            live = c.post(f"/connections/{spec.key}/connect", json={"mode": "live"}, headers=h)
+        assert live.status_code == 501 and live.json()["detail"]["code"] == "LIVE_NOT_IMPLEMENTED"
+        assert "qa-canary-" not in live.text
+        assert ui.db.query(ConnectionAccount).count() == before  # blocked live attempts never create a row
     assert c.post(f"/connections/{spec.key}/connect", json={"mode": "live", "simulate": "failed"}, headers=h).status_code == 422
 
 

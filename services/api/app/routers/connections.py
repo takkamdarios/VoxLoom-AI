@@ -21,6 +21,7 @@ from app.providers import (
     AccountSnapshot,
     AdapterResult,
     get_adapter,
+    get_live_adapter,
     live_adapter_available,
     missing_live_credentials,
 )
@@ -31,6 +32,7 @@ router = APIRouter(prefix="/connections", tags=["connections"])
 
 MUTATE_ROLES = {Role.owner, Role.admin, Role.editor}
 MOCK_ACCOUNT_REF = "mock:default"
+LIVE_ACCOUNT_REF = "live:default"
 
 HEALTH_CATEGORIES = frozenset({"ok", "auth_failure", "timeout", "rate_limit", "network", "stale"})
 
@@ -200,6 +202,15 @@ def _get_account(db: Session, workspace_id: uuid.UUID, connection_id: uuid.UUID)
     return row
 
 
+def _adapter_for(row: ConnectionAccount):
+    if row.is_mock:
+        return get_adapter(row.provider_key.value)
+    adapter = get_live_adapter(row.provider_key.value)
+    if adapter is None:
+        raise HTTPException(status_code=501, detail="No live adapter available for this connection")
+    return adapter
+
+
 @router.get("", response_model=list[ConnectionOut])
 def list_connections(db: Session = Depends(get_db), ctx=Depends(workspace_from_header)) -> list[ConnectionOut]:
     workspace, _ = ctx
@@ -247,7 +258,8 @@ def connect(
                     "missing_credentials": missing,
                 },
             )
-        if not live_adapter_available(provider_key):
+        live_adapter = get_live_adapter(provider_key)
+        if live_adapter is None or not live_adapter_available(provider_key):
             raise HTTPException(
                 status_code=501,
                 detail={
@@ -256,8 +268,33 @@ def connect(
                     "message": f"A live {spec.name} adapter is not implemented yet. No connection was created.",
                 },
             )
+        row = (
+            db.query(ConnectionAccount)
+            .filter(
+                ConnectionAccount.workspace_id == workspace.id,
+                ConnectionAccount.provider_key == ProviderKey(provider_key),
+                ConnectionAccount.account_ref == LIVE_ACCOUNT_REF,
+            )
+            .first()
+        )
+        if row is None:
+            row = ConnectionAccount(
+                id=uuid.uuid4(), workspace_id=workspace.id, provider_key=ProviderKey(provider_key),
+                display_name=spec.name, account_ref=LIVE_ACCOUNT_REF,
+                is_mock=False, capabilities=[], metadata_json={},
+            )
+            row.status = ConnectionStatus.connecting
+            db.add(row)
+        row.qa_run_id = body.qa_run_id
+        result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
+        _apply(row, result, is_connect=True)
+        db.commit()
+        db.refresh(row)
+        out = _action_out(workspace.id, row, result)
+        _emit_connection_alert(db, workspace.id, row, event="connected", ok=result.ok, message=result.message)
+        return out
 
-    # Mock path (live is unreachable above until a real adapter exists).
+    # Explicit mock path (QA / tests only — product UI does not call this).
     row = (
         db.query(ConnectionAccount)
         .filter(
@@ -295,8 +332,10 @@ def test_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
+    if body and body.simulate and not row.is_mock:
+        raise HTTPException(status_code=422, detail="simulate is only valid for mock connections")
     started = time.perf_counter()
-    result = get_adapter(row.provider_key.value).test(_snapshot(row), body.simulate if body else None)
+    result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
     ping_ms = max(0, math.ceil((time.perf_counter() - started) * 1000))
     checked_at = datetime.now(UTC)
     category = _health_category(result)
@@ -324,7 +363,7 @@ def refresh_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
-    result = get_adapter(row.provider_key.value).refresh(_snapshot(row))
+    result = _adapter_for(row).refresh(_snapshot(row))
     _apply(row, result)
     db.commit()
     db.refresh(row)
@@ -340,7 +379,7 @@ def disconnect_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
-    result = get_adapter(row.provider_key.value).disconnect(_snapshot(row))
+    result = _adapter_for(row).disconnect(_snapshot(row))
     _apply(row, result)
     db.commit()
     db.refresh(row)

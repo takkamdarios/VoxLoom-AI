@@ -22,7 +22,7 @@ The product UI offers **Connect** for the live path only. Simulated “mock conn
 
 | Provider | Target phase | Current | Notes |
 |----------|--------------|---------|--------|
-| In-app alerts | 5 / prod sprint | `TESTED_MOCK` | In-app alerts work; SMTP email change blocked |
+| In-app alerts | 5 / prod sprint | `TESTED_MOCK` / live Connect | In-app **Connect** works without OAuth; SMTP email change blocked |
 | TikTok | 3 | `BLOCKED_EXTERNAL` | Needs app + credentials; read-only first when live |
 | Meta (IG/FB) | 6 | `BLOCKED_EXTERNAL` | Needs app + credentials |
 | YouTube | 6 | `BLOCKED_EXTERNAL` | Native metrics kept separate when required |
