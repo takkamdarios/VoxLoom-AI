@@ -3,6 +3,26 @@ import type { CredentialField } from "@/lib/types";
 /** Social OAuth: influencers only click Connect — platform app secrets are operator/env, never in the form. */
 export const OAUTH_ONE_CLICK_PROVIDERS = new Set(["tiktok", "instagram", "facebook", "youtube"]);
 
+/** Owner Settings → Networks form fields (fallback if API omits platform_oauth_fields). */
+export const PLATFORM_OAUTH_FIELDS: Record<string, CredentialField[]> = {
+  tiktok: [
+    { key: "TIKTOK_CLIENT_KEY", label: "TikTok Client Key", secret: false, placeholder: "From TikTok for Developers" },
+    { key: "TIKTOK_CLIENT_SECRET", label: "TikTok Client Secret", secret: true },
+  ],
+  instagram: [
+    { key: "INSTAGRAM_APP_ID", label: "Instagram App ID", secret: false, placeholder: "Meta → Instagram → Business login" },
+    { key: "INSTAGRAM_APP_SECRET", label: "Instagram App Secret", secret: true },
+  ],
+  facebook: [
+    { key: "META_APP_ID", label: "Meta App ID", secret: false, placeholder: "developers.facebook.com" },
+    { key: "META_APP_SECRET", label: "Meta App Secret", secret: true },
+  ],
+  youtube: [
+    { key: "GOOGLE_CLIENT_ID", label: "Google Client ID", secret: false, placeholder: "Google Cloud → OAuth client" },
+    { key: "GOOGLE_CLIENT_SECRET", label: "Google Client Secret", secret: true },
+  ],
+};
+
 /** Required keys for honesty/fallback messaging (operators / API). Not shown as influencer form fields for OAuth. */
 export const PROVIDER_LIVE_ENV: Record<string, readonly string[]> = {
   tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],

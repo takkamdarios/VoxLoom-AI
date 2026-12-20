@@ -9,7 +9,7 @@ import { Badge, Card, ErrorState, PageHeader } from "@/components/ui/primitives"
 import { useAuth } from "@/lib/auth-context";
 import { ApiError, api } from "@/lib/api";
 import { useT } from "@/lib/i18n/locale-context";
-import { isOAuthOneClick } from "@/lib/provider-credentials";
+import { isOAuthOneClick, PLATFORM_OAUTH_FIELDS } from "@/lib/provider-credentials";
 import type { Connection, CredentialField } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
 
@@ -81,7 +81,10 @@ export default function NetworksSetupPage() {
 
 function NetworkSetupCard({ conn, onSaved }: { conn: Connection; onSaved: () => void | Promise<unknown> }) {
   const t = useT();
-  const fields: CredentialField[] = conn.platform_oauth_fields ?? [];
+  const fields: CredentialField[] =
+    conn.platform_oauth_fields && conn.platform_oauth_fields.length > 0
+      ? conn.platform_oauth_fields
+      : PLATFORM_OAUTH_FIELDS[conn.provider_key] ?? [];
   const portal = PORTAL[conn.provider_key];
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
