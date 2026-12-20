@@ -38,12 +38,27 @@ pnpm --filter @voxloom/web dev
 - API docs: http://localhost:8010/docs
 - Health: http://localhost:8010/health
 
-Default seed login (local/demo only): `demo@example.com` / `demo-password-change-me`
+Register a new account from the UI, or use the local owner account created for development:
+
+- Email: `owner@example.com`
+- Password: `owner-change-me`
+
+(No demo metrics workspace is seeded by default.)
+
+Optional disposable fixtures (never for normal startup):
+
+```powershell
+pnpm db:seed -- --with-demo
+# or isolated QA:
+pnpm qa:seed -- --run-id qa_local_1 --confirm-test-environment
+pnpm qa:purge -- --run-id qa_local_1 --confirm-test-environment
+pnpm qa:verify-clean
+```
 
 ## Documentation
 
-See `docs/STATUS.md` for implementation progress and `docs/` for architecture, security, privacy, integrations, and test plan.
+See `docs/STATUS.md` for implementation progress and `docs/QA_*` for the War Room / Connections QA sprint evidence.
 
 ## Honesty rules
 
-Live connectors, publishing, and paid AI calls stay **disconnected / mock** until credentials and authorization are verified. Demo metrics live only in the labeled DEMO workspace.
+Live connectors, publishing, and paid AI calls stay **disconnected / mock** until credentials and authorization are verified. Mock connections are labeled TEST ONLY and never counted as live success. Demo/QA metrics exist only inside explicitly seeded disposable workspaces.

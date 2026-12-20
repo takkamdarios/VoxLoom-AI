@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { BeaconLoader } from "@/components/brand/BeaconLoader";
 import { Badge, Card, ErrorState, PageHeader } from "@/components/ui/primitives";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n/locale-context";
 import { formatDepartment } from "@/lib/nav";
 import type { Agent } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
@@ -23,6 +24,7 @@ function groupByDepartment(agents: Agent[]): { department: string; agents: Agent
 }
 
 export default function AgentsPage() {
+  const t = useT();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.agents(ws, signal));
   const [query, setQuery] = useState("");
 
@@ -35,23 +37,23 @@ export default function AgentsPage() {
     return groupByDepartment(filtered);
   }, [data, query]);
 
-  if (loading && !data) return <BeaconLoader fullscreen label="Loading agents" />;
+  if (loading && !data) return <BeaconLoader fullscreen label={t("agents.loading")} />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
 
   return (
     <>
       <PageHeader
-        title="Agents"
-        description="Your virtual marketing agency, grouped by department. Runtime status reflects real task records — agents are idle until work is queued."
-        badge={<Badge tone="violet">{data.length} agents</Badge>}
+        title={t("agents.title")}
+        description={t("agents.subtitle")}
+        badge={<Badge tone="violet">{t("agents.count", { count: data.length })}</Badge>}
         actions={
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter agents…"
-            aria-label="Filter agents"
+            placeholder={t("agents.filter")}
+            aria-label={t("agents.filter")}
             className="vl-input !w-56"
           />
         }

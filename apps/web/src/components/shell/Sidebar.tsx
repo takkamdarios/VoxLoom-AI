@@ -6,6 +6,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_GROUPS } from "@/lib/nav";
+import { useT } from "@/lib/i18n/locale-context";
 import { SignalBeaconLogo } from "@/components/brand/SignalBeaconLogo";
 import { NAV_ICONS } from "./nav-icons";
 
@@ -26,6 +27,7 @@ function isActive(pathname: string, href: string, allHrefs: string[]): boolean {
 
 export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: SidebarProps) {
   const pathname = usePathname();
+  const t = useT();
   const allHrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
   const isCollapsed = collapsed && !mobile;
 
@@ -41,7 +43,7 @@ export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: Sid
       transition={{ type: "spring", stiffness: 340, damping: 36 }}
     >
       <div className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
-        <Link href="/overview" onClick={onNavigate} className="flex min-w-0 items-center gap-3" aria-label="VoxLoom AI home">
+        <Link href="/overview" onClick={onNavigate} className="flex min-w-0 items-center gap-3" aria-label={t("common.home")}>
           <SignalBeaconLogo size={isCollapsed ? 44 : 40} title="VoxLoom AI" />
           {!isCollapsed && (
             <span className="truncate text-base font-bold tracking-tight">
@@ -56,7 +58,7 @@ export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: Sid
           <div key={group.id} className="mb-5">
             {!isCollapsed ? (
               <div className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">
-                {group.label}
+                {t(group.labelKey)}
               </div>
             ) : (
               <div className="mx-3 mb-2 h-px bg-border" aria-hidden="true" />
@@ -70,7 +72,7 @@ export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: Sid
                     <Link
                       href={item.href}
                       onClick={onNavigate}
-                      title={isCollapsed ? item.label : undefined}
+                      title={isCollapsed ? t(item.labelKey) : undefined}
                       aria-current={active ? "page" : undefined}
                       className={clsx(
                         "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
@@ -90,7 +92,7 @@ export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: Sid
                         className={clsx("relative shrink-0", active ? "text-cyan" : "group-hover:text-cyan/80")}
                         aria-hidden="true"
                       />
-                      {!isCollapsed && <span className="relative truncate">{item.label}</span>}
+                      {!isCollapsed && <span className="relative truncate">{t(item.labelKey)}</span>}
                       {!isCollapsed && item.phase !== null && (
                         <span className="relative ml-auto rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-muted/80">
                           P{item.phase}
@@ -110,14 +112,14 @@ export function Sidebar({ collapsed, onToggle, mobile = false, onNavigate }: Sid
           <button
             type="button"
             onClick={onToggle}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? t("common.expandSidebar") : t("common.collapseSidebar")}
             className={clsx(
               "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-surface-2/60 hover:text-fg",
               isCollapsed && "justify-center",
             )}
           >
             {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            {!isCollapsed && <span>Collapse</span>}
+            {!isCollapsed && <span>{t("common.collapseSidebar")}</span>}
           </button>
         </div>
       )}

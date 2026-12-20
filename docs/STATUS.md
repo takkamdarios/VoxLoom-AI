@@ -1,8 +1,25 @@
 # VoxLoom AI — Implementation Status
 
 **Last updated:** 2026-12-20  
-**Current phase focus:** Phase 2 War Room persistence started  
-**Overall:** IN_PROGRESS
+**Current phase focus:** Phase 2 War Room redesign + Connections lifecycle + QA sprint  
+**Overall:** IN_PROGRESS (War Room + Connections TESTED_MOCK; orchestration graph still open)
+
+### 2026-12-20 — QA / War Room / Connections sprint
+
+- Professional War Room UI (3-panel shell, rail, composer @autocomplete, event cards, SSE/poll).
+- War Room backend: validated mentions, multi-agent acks, system rejections, sequence allocator, idempotent `client_message_id`, SSE `/events`, pin/archive, agent DM routing.
+- Connections Center: dedicated API + mock lifecycle; distinct statuses; mock never counts as live.
+- Seed split: `bootstrap_agents` / opt-in `--with-demo` / isolated `qa_seed` + `qa_purge` + `qa_verify_clean`.
+- **API tests:** 149 passed, 73 skipped, 0 failed. **Web vitest:** 24 passed.
+- **120-scenario matrix:** see `docs/QA_TEST_MATRIX.md` (PASS / SKIPPED / BLOCKED — 0 FAIL among IDs).
+- Local Postgres cleaned: DEMO fixture removed; 35 agents retained; `qa_verify_clean` ok.
+- Evidence: `docs/QA_FINDINGS.md`, `docs/QA_EVIDENCE.md`, `docs/QA_CLEANUP.md`.
+
+### 2026-12-20 — EN/FR language switch + themes
+
+- UI i18n dictionaries (`en` / `fr`) with `LocaleProvider` + header/settings switcher.
+- Themes: Dark / White / Gold.
+- `PATCH /auth/me/locale` persists account preference (`en`|`fr`).
 
 Status legend: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `TESTED_MOCK` | `VERIFIED_SANDBOX` | `VERIFIED_LIVE` | `BLOCKED_EXTERNAL` | `DEFERRED`
 
@@ -45,27 +62,28 @@ Status legend: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `TESTED_MOCK` | `
 | App shell + all nav routes | TESTED_MOCK | Phase badges on future routes |
 | Overview DEMO fixture | TESTED_MOCK | 64800 / 6.73% / 76.67% verified API+UI |
 | 35 agent registry API + UI | TESTED_MOCK | Seed + `/agents` UI |
-| Honest disconnected connectors | TESTED_MOCK | Shown as disconnected |
+| Honest disconnected connectors | TESTED_MOCK | Superseded by Connections Center lifecycle |
 
-## Phase 2 — Orchestration / War Room (in progress)
+## Phase 2 — Orchestration / War Room
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Conversations + messages tables | TESTED_MOCK | Migration `0002` |
-| War Room API (CRUD + mentions) | TESTED_MOCK | Deterministic agent ack (not live LLM) |
-| War Room UI (persisted chat) | IMPLEMENTED | `/war-room` |
-| Atlas/Sentinel graph runtime | NOT_STARTED | |
+| Conversations + messages + sequences | TESTED_MOCK | Migrations `0002` + `0004` |
+| War Room API (CRUD, mentions, tasks, SSE) | TESTED_MOCK | Deterministic mock acks; unknown/disabled rejected; idempotent retries |
+| War Room UI (3-panel collaboration) | TESTED_MOCK | vitest helpers + API contract; Playwright widths SKIPPED |
+| Connections Center lifecycle | TESTED_MOCK | Mock adapters; live → BLOCKED_EXTERNAL without credentials |
+| Isolated QA seed/purge | TESTED_MOCK | Opt-in only; verified clean on local Postgres |
+| Atlas/Sentinel graph runtime | NOT_STARTED | Ack-only mock today |
 | Lexis/Guardian/Judge pipeline | NOT_STARTED | |
-| SSE reconnect stream | NOT_STARTED | Polling via reload for now |
 | Approvals hash binding | NOT_STARTED | |
 
 ## Phase 3–6
 
 | Phase | Status |
 |-------|--------|
-| 3 TikTok read + intelligence + inbox | NOT_STARTED |
+| 3 TikTok read + intelligence + inbox | IN_PROGRESS (Connections mock + contract tests; live BLOCKED_EXTERNAL) |
 | 4 Media / FFmpeg / providers | NOT_STARTED (MinIO blocked locally) |
-| 5 Scheduler / notifications | NOT_STARTED |
+| 5 Scheduler / notifications | NOT_STARTED (mock WhatsApp connect path only) |
 | 6 Expansion / SIWC / Helm | NOT_STARTED |
 
 ## External blockers
@@ -81,54 +99,51 @@ Status legend: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `TESTED_MOCK` | `
 ## Evidence (commands & outcomes)
 
 ```
-# API unit/integration
-cd services/api && .venv\Scripts\python.exe -m pytest -q
-→ 11 passed (includes war-room persistence)
+# API (2026-12-20 QA sprint)
+cd services/api; python -m pytest -q --tb=line
+→ 149 passed, 73 skipped, 0 failed (~55s)
 
 # Web
-pnpm --filter @voxloom/web test      → 10 passed
-pnpm --filter @voxloom/web typecheck → ok (after War Room page)
+cd apps/web; pnpm exec vitest run
+→ 24 passed (5 files)
 
 # Compose
 docker compose -f infra/compose/docker-compose.yml up -d postgres redis
 → postgres healthy :5433, redis healthy :6380
 
-# Migrate + seed
-alembic upgrade head
-python -m app.scripts.seed
-→ New agents inserted: 35. DEMO login: demo@example.com / demo-password-change-me
+# Migrate + permanent bootstrap (no demo)
+alembic upgrade head   # through 0004
+python -m app.scripts.bootstrap_agents
+→ 35 agents; no demo user
 
-# Live smoke
-python scripts/smoke_api.py
-→ login 200, agents 35, views 64800, eng 6.73, reply 76.67, SMOKE_OK
-
-# Browser (localhost:3010)
-→ Login → Overview DEMO metrics + disconnected connectors
-→ Agents page: 35 agents grouped by department, idle status
+# Cleanup verification (Postgres)
+python -m app.scripts.qa_verify_clean
+→ ok: true, residual 0, agents 35/35
 ```
 
-## Verified readiness (Phase 0–1 acceptance slice)
+## Verified readiness
 
 | Criterion | Result |
 |-----------|--------|
-| App build / migrations / startup | PASS (local) |
+| App migrations through `0004` | PASS (local Postgres) |
 | 35 unique agent definitions persisted | PASS |
-| DEMO math 64800 / ~6.73% / ~76.67% | PASS |
+| War Room collaboration API + UI shell | PASS (TESTED_MOCK) |
+| Connections lifecycle (mock) | PASS (TESTED_MOCK) |
 | Cross-tenant denial | PASS (pytest) |
-| Logo 05 Signal Beacon in UI | PASS (visual) |
-| No fake live connections | PASS |
-| Playwright e2e suite | NOT_STARTED |
-| WCAG full audit | DEFERRED |
+| No fake live connections / no default demo login | PASS |
+| 120-scenario matrix executed | PASS (with honest SKIPPED/BLOCKED) |
+| Disposable DEMO/QA data purged from local DB | PASS |
+| Playwright e2e / full responsive matrix | SKIPPED (not installed) |
+| Live social OAuth | BLOCKED_EXTERNAL |
+| MinIO | BLOCKED_EXTERNAL |
 
-**Count (Phase 0–1 core):** ~18 verified / ~22 targeted (e2e/a11y/minio remaining).
-
-## Next actions (Phase 2 continued)
+## Next actions
 
 1. Atlas/Sentinel orchestration graph with deterministic mock LLM + task DAG.
 2. Lexis + Guardian + Judge review pipeline on drafts (strict gates, score ≥90).
-3. SSE event stream with reconnect/dedup IDs (replace poll-on-send).
+3. Playwright install for B09/B10 browser widths and full creator walkthrough.
 4. Approvals binding to artifact hash + immutable audit.
-5. Agent builder safe tool scopes (cannot bypass Guardian/Judge).
+5. Live provider adapters only after credentials are configured securely (never paste secrets into chat).
 
 ## How to run (Windows)
 
@@ -136,10 +151,9 @@ python scripts/smoke_api.py
 Copy-Item .env.example .env
 docker compose -f infra/compose/docker-compose.yml up -d postgres redis
 cd services/api
-.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 alembic upgrade head
-python -m app.scripts.seed
+python -m app.scripts.bootstrap_agents
 uvicorn app.main:app --reload --port 8010
 
 # other terminal
@@ -150,4 +164,4 @@ pnpm --filter @voxloom/web dev
 
 - Web: http://localhost:3010  
 - API: http://localhost:8010/docs  
-- DEMO: `demo@example.com` / `demo-password-change-me`
+- Create an account via Register (no seeded demo password)

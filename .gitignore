@@ -37,6 +37,8 @@ coverage/
 playwright-report/
 test-results/
 .turbo/
+docs/qa_junit.xml
+docs/qa_manifests/
 
 # Media / local storage
 storage/

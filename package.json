@@ -14,6 +14,11 @@
     "test:api": "cd services/api && python -m pytest -q",
     "db:migrate": "cd services/api && alembic upgrade head",
     "db:seed": "cd services/api && python -m app.scripts.seed",
+    "db:bootstrap": "cd services/api && python -m app.scripts.bootstrap_agents",
+    "qa:seed": "cd services/api && python -m app.scripts.qa_seed",
+    "qa:purge": "cd services/api && python -m app.scripts.qa_purge",
+    "qa:verify-clean": "cd services/api && python -m app.scripts.qa_verify_clean",
+    "qa:test": "cd services/api && python -m pytest -q --tb=line",
     "compose:up": "docker compose -f infra/compose/docker-compose.yml up -d",
     "compose:down": "docker compose -f infra/compose/docker-compose.yml down",
     "compose:logs": "docker compose -f infra/compose/docker-compose.yml logs -f"

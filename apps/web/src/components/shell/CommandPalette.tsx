@@ -6,6 +6,7 @@ import { CornerDownLeft, LogOut, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useT } from "@/lib/i18n/locale-context";
 import { ALL_NAV_ITEMS } from "@/lib/nav";
 import { NAV_ICONS } from "./nav-icons";
 
@@ -21,23 +22,28 @@ interface Command {
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const { logout, workspaces, setWorkspaceId } = useAuth();
+  const t = useT();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const commands = useMemo<Command[]>(() => {
-    const nav: Command[] = ALL_NAV_ITEMS.map((i) => ({
-      id: `nav:${i.href}`,
-      label: i.label,
-      hint: i.href,
-      keywords: `${i.label} ${i.href} ${i.description}`.toLowerCase(),
-      icon: NAV_ICONS[i.icon],
-      run: () => router.push(i.href),
-    }));
+    const nav: Command[] = ALL_NAV_ITEMS.map((i) => {
+      const label = t(i.labelKey);
+      const description = t(i.descriptionKey);
+      return {
+        id: `nav:${i.href}`,
+        label,
+        hint: i.href,
+        keywords: `${label} ${i.href} ${description}`.toLowerCase(),
+        icon: NAV_ICONS[i.icon],
+        run: () => router.push(i.href),
+      };
+    });
     const ws: Command[] = workspaces.map((w) => ({
       id: `ws:${w.id}`,
-      label: `Switch workspace: ${w.name}`,
-      hint: w.is_demo ? "DEMO" : (w.role ?? "workspace"),
+      label: `${t("common.workspaces")}: ${w.name}`,
+      hint: w.is_demo ? t("common.demo") : (w.role ?? t("common.member")),
       keywords: `workspace switch ${w.name}`.toLowerCase(),
       icon: NAV_ICONS.overview,
       run: () => setWorkspaceId(w.id),
@@ -45,9 +51,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return [
       ...nav,
       ...ws,
-      { id: "logout", label: "Sign out", hint: "session", keywords: "logout sign out", icon: LogOut, run: () => void logout() },
+      {
+        id: "logout",
+        label: t("common.signOut"),
+        hint: "session",
+        keywords: "logout sign out deconnecter",
+        icon: LogOut,
+        run: () => void logout(),
+      },
     ];
-  }, [router, workspaces, setWorkspaceId, logout]);
+  }, [router, workspaces, setWorkspaceId, logout, t]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -115,9 +128,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Jump to a page, switch workspace…"
+                placeholder={t("common.search")}
                 className="h-12 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted/70"
-                aria-label="Command search"
+                aria-label={t("common.search")}
               />
               <kbd className="rounded-md border bg-bg/60 px-1.5 py-0.5 font-mono text-[10px] text-muted">Esc</kbd>
             </div>

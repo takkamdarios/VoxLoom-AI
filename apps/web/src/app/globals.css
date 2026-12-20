@@ -4,8 +4,8 @@
 
 /* ------------------------------------------------------------------
    VoxLoom AI design tokens — Signal Beacon (logo option 05)
+   Themes: dark (default), light (white), gold
    Values are RGB triplets so Tailwind can apply alpha (bg-cyan/20).
-   Dark is the default theme.
 ------------------------------------------------------------------- */
 :root,
 [data-theme="dark"] {
@@ -14,26 +14,14 @@
   --vl-bg: 9 14 24; /* #090E18 */
   --vl-surface: 17 24 39; /* #111827 */
   --vl-surface-2: 23 32 51; /* #172033 */
-  --vl-border: 38 50 74; /* subtle slate border derived from surface-2 */
+  --vl-border: 38 50 74;
   --vl-cyan: 0 217 218; /* #00D9DA */
   --vl-emerald: 16 229 154; /* #10E59A */
   --vl-fg: 248 250 252; /* #F8FAFC */
   --vl-muted: 148 163 184; /* #94A3B8 */
-  --vl-violet: 167 139 250; /* agents */
-  --vl-amber: 251 191 36; /* warning */
-  --vl-danger: 248 113 113; /* danger */
-
-  /* Convenience hex-form aliases (documented tokens) */
-  --color-bg: #090e18;
-  --color-surface: #111827;
-  --color-surface-2: #172033;
-  --color-cyan: #00d9da;
-  --color-emerald: #10e59a;
-  --color-white: #f8fafc;
-  --color-muted: #94a3b8;
-  --color-violet: #a78bfa;
-  --color-amber: #fbbf24;
-  --color-danger: #f87171;
+  --vl-violet: 167 139 250;
+  --vl-amber: 251 191 36;
+  --vl-danger: 248 113 113;
 
   --font-sans: Inter, "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
@@ -41,6 +29,38 @@
   --sidebar-w: 264px;
   --sidebar-w-collapsed: 76px;
   --header-h: 64px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --vl-bg: 247 249 252; /* #F7F9FC white */
+  --vl-surface: 255 255 255; /* #FFFFFF */
+  --vl-surface-2: 236 241 247; /* #ECF1F7 */
+  --vl-border: 203 213 225; /* slate-300 */
+  --vl-cyan: 8 145 178; /* #0891B2 — stronger on white */
+  --vl-emerald: 5 150 105; /* #059669 */
+  --vl-fg: 15 23 42; /* #0F172A */
+  --vl-muted: 71 85 105; /* #475569 */
+  --vl-violet: 124 58 237;
+  --vl-amber: 217 119 6;
+  --vl-danger: 220 38 38;
+}
+
+[data-theme="gold"] {
+  color-scheme: dark;
+
+  --vl-bg: 20 17 12; /* #14110C */
+  --vl-surface: 32 27 18; /* #201B12 */
+  --vl-surface-2: 45 37 24; /* #2D2518 */
+  --vl-border: 84 68 36; /* warm bronze border */
+  --vl-cyan: 212 175 55; /* #D4AF37 gold as primary accent */
+  --vl-emerald: 245 215 110; /* #F5D76E light gold */
+  --vl-fg: 250 246 237; /* warm white */
+  --vl-muted: 186 170 140;
+  --vl-violet: 201 162 39;
+  --vl-amber: 245 158 11;
+  --vl-danger: 248 113 113;
 }
 
 * {
@@ -64,7 +84,6 @@ body {
   background: rgb(var(--vl-cyan) / 0.3);
 }
 
-/* Scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--vl-surface-2)) transparent;
@@ -92,19 +111,32 @@ body {
   .vl-btn-primary {
     @apply vl-btn bg-gradient-to-r from-emerald to-cyan text-bg hover:brightness-110 shadow-glow;
   }
+  [data-theme="light"] .vl-btn-primary {
+    @apply text-white;
+  }
   .vl-btn-ghost {
     @apply vl-btn border bg-surface-2/60 text-fg hover:bg-surface-2;
   }
 }
 
-/* Subtle ambient backdrop used by the shell and auth pages */
 .vl-ambient {
   background-image:
     radial-gradient(60rem 30rem at 85% -10%, rgb(var(--vl-cyan) / 0.08), transparent 60%),
     radial-gradient(50rem 28rem at -10% 110%, rgb(var(--vl-emerald) / 0.07), transparent 60%);
 }
 
-/* Reduced motion: neutralise CSS animation & transitions globally */
+[data-theme="light"] .vl-ambient {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(var(--vl-cyan) / 0.12), transparent 60%),
+    radial-gradient(50rem 28rem at -10% 110%, rgb(var(--vl-emerald) / 0.1), transparent 60%);
+}
+
+[data-theme="gold"] .vl-ambient {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(var(--vl-cyan) / 0.14), transparent 60%),
+    radial-gradient(50rem 28rem at -10% 110%, rgb(var(--vl-emerald) / 0.1), transparent 60%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -115,4 +147,3 @@ body {
     scroll-behavior: auto !important;
   }
 }
-

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import agents, auth, brand, metrics, war_room, workspaces
+from app.routers import agents, auth, brand, connections, metrics, war_room, workspaces
 from app.schemas import HealthOut
 
 settings = get_settings()
@@ -45,4 +45,5 @@ app.include_router(workspaces.router)
 app.include_router(agents.router)
 app.include_router(brand.router)
 app.include_router(metrics.router)
+app.include_router(connections.router)
 app.include_router(war_room.router)

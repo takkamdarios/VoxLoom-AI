@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models.user import Membership, Role, SessionToken, User, Workspace
-from app.schemas import LoginIn, MeOut, RegisterIn, UserOut, WorkspaceOut
+from app.schemas import LocaleUpdateIn, LoginIn, MeOut, RegisterIn, UserOut, WorkspaceOut
 from app.security import create_session, get_current_user, hash_password, hash_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -110,3 +110,16 @@ def logout(
 @router.get("/me", response_model=MeOut)
 def me(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> MeOut:
     return MeOut(user=UserOut.model_validate(user), workspaces=_workspaces_for_user(db, user))
+
+
+@router.patch("/me/locale", response_model=UserOut)
+def update_locale(
+    payload: LocaleUpdateIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> UserOut:
+    user.locale = payload.locale
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return UserOut.model_validate(user)

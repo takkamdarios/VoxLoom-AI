@@ -1,45 +1,71 @@
 "use client";
 
-import { Badge, Card, DemoBadge, PageHeader, PhaseBadge, PhaseState } from "@/components/ui/primitives";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { Badge, Card, DemoBadge, PageHeader, PhaseState } from "@/components/ui/primitives";
 import { useAuth } from "@/lib/auth-context";
+import { useLocale, useT } from "@/lib/i18n/locale-context";
+import { useTheme } from "@/lib/theme/theme-context";
 
 export default function SettingsPage() {
   const { workspace, user } = useAuth();
+  const t = useT();
+  const { locale } = useLocale();
+  const { theme } = useTheme();
 
   return (
     <>
-      <PageHeader title="Settings" description="Workspace and account details from the API." badge={<PhaseBadge phase={2} />} />
+      <PageHeader title={t("settings.title")} description={t("settings.description")} />
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Card as="section" className="p-5">
+          <h2 className="mb-1 text-base font-semibold">{t("settings.themeSection")}</h2>
+          <p className="mb-4 text-sm text-muted">{t("settings.themeHelp")}</p>
+          <ThemeSwitcher />
+          <p className="mt-3 text-xs text-muted">
+            {t("theme.label")}: <span className="font-mono text-fg">{theme}</span>
+          </p>
+        </Card>
+
+        <Card as="section" className="p-5">
+          <h2 className="mb-1 text-base font-semibold">{t("settings.languageSection")}</h2>
+          <p className="mb-4 text-sm text-muted">{t("settings.languageHelp")}</p>
+          <LanguageSwitcher />
+          <p className="mt-3 text-xs text-muted">
+            {t("settings.locale")}: <span className="font-mono text-fg">{locale}</span>
+          </p>
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card as="section" className="p-5">
           <div className="mb-4 flex items-center gap-3">
-            <h2 className="text-base font-semibold">Workspace</h2>
+            <h2 className="text-base font-semibold">{t("settings.workspace")}</h2>
             {workspace?.is_demo && <DemoBadge />}
           </div>
           <dl className="space-y-3 text-sm">
-            <Row label="Name" value={workspace?.name} />
-            <Row label="Slug" value={<span className="font-mono">{workspace?.slug}</span>} />
-            <Row label="Timezone" value={workspace?.timezone} />
-            <Row label="Your role" value={workspace?.role ? <Badge tone="cyan" className="capitalize">{workspace.role}</Badge> : "—"} />
-            <Row label="Workspace ID" value={<span className="font-mono text-xs">{workspace?.id}</span>} />
+            <Row label={t("settings.name")} value={workspace?.name} />
+            <Row label={t("settings.slug")} value={<span className="font-mono">{workspace?.slug}</span>} />
+            <Row label={t("settings.timezone")} value={workspace?.timezone} />
+            <Row
+              label={t("settings.yourRole")}
+              value={workspace?.role ? <Badge tone="cyan" className="capitalize">{workspace.role}</Badge> : "—"}
+            />
+            <Row label={t("settings.workspaceId")} value={<span className="font-mono text-xs">{workspace?.id}</span>} />
           </dl>
         </Card>
         <Card as="section" className="p-5">
-          <h2 className="mb-4 text-base font-semibold">Account</h2>
+          <h2 className="mb-4 text-base font-semibold">{t("settings.account")}</h2>
           <dl className="space-y-3 text-sm">
-            <Row label="Name" value={user?.display_name} />
-            <Row label="Email" value={user?.email} />
-            <Row label="Locale" value={user?.locale} />
+            <Row label={t("settings.name")} value={user?.display_name} />
+            <Row label={t("settings.email")} value={user?.email} />
+            <Row label={t("settings.locale")} value={user?.locale ?? locale} />
           </dl>
         </Card>
       </div>
 
       <div className="mt-6">
-        <PhaseState
-          title="Member management & roles"
-          phase={2}
-          description="Inviting members and editing roles needs the RBAC management endpoints."
-        />
+        <PhaseState title={t("settings.membersTitle")} phase={2} description={t("settings.membersDesc")} />
       </div>
     </>
   );

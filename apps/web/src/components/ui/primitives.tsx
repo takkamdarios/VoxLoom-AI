@@ -1,6 +1,9 @@
+"use client";
+
 import clsx from "clsx";
 import { TriangleAlert, Unplug, FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
+import { useT } from "@/lib/i18n/locale-context";
 
 export function Card({
   className,
@@ -41,16 +44,22 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
 
 /** Loud, unmistakable marker for fixture data. Only render alongside data returned for `is_demo` workspaces. */
 export function DemoBadge({ className }: { className?: string }) {
+  const t = useT();
   return (
     <Badge tone="amber" className={clsx("uppercase", className)}>
-      <FlaskConical size={11} aria-hidden="true" /> Demo data
+      <FlaskConical size={11} aria-hidden="true" /> {t("common.demoData")}
     </Badge>
   );
 }
 
 export function PhaseBadge({ phase }: { phase: number | null }) {
+  const t = useT();
   if (phase === null) return <Badge tone="emerald">Live</Badge>;
-  return <Badge tone="neutral">Phase {phase}</Badge>;
+  return (
+    <Badge tone="neutral">
+      {t("common.phase")} {phase}
+    </Badge>
+  );
 }
 
 export function PageHeader({

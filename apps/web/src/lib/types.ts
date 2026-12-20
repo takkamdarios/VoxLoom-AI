@@ -97,6 +97,63 @@ export interface Overview {
   connection_summary: Record<string, string>;
 }
 
+/** Mirrors app.models.connection.ConnectionStatus. Each state is distinct; only the two "live" ones mean usable. */
+export type ConnectionStatus =
+  | "disconnected"
+  | "connecting"
+  | "mock_authorized"
+  | "authorized_read_only"
+  | "verified_write"
+  | "needs_permission"
+  | "expired"
+  | "failed"
+  | "revoked"
+  | "unavailable";
+
+export type ConnectionGroup = "social" | "intelligence" | "media" | "notifications";
+
+export type ConnectionSimulation = "failed" | "needs_permission" | "expired" | "revoked";
+
+export interface Connection {
+  /** null => never connected in this workspace (virtual row). */
+  id: string | null;
+  workspace_id: string;
+  provider_key: string;
+  group: ConnectionGroup | string;
+  name: string;
+  note: string;
+  display_name: string;
+  account_ref: string | null;
+  status: ConnectionStatus | string;
+  capabilities: string[];
+  last_verified_at: string | null;
+  last_error: string | null;
+  expires_at: string | null;
+  is_mock: boolean;
+  /** TESTED_MOCK | LIVE | null */
+  mode: string | null;
+  live_usable: boolean;
+  qa_run_id: string | null;
+  has_token_ref: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ConnectionAction {
+  ok: boolean;
+  mode: string;
+  message: string;
+  transitions: string[];
+  connection: Connection;
+}
+
+export interface ConnectOptions {
+  mode?: "mock" | "live";
+  /** Mock-only QA hook. */
+  simulate?: ConnectionSimulation;
+  qa_run_id?: string;
+}
+
 export interface CreatorProfileInput {
   brand_name: string;
   niche: string | null;
@@ -144,14 +201,29 @@ export interface VocabCheck {
   hits: VocabHit[];
 }
 
+export type ConversationKind = "war_room" | "agent_dm" | "project" | "archived";
+
 export interface Conversation {
   id: string;
   workspace_id: string;
-  kind: string;
+  /** Known values: war_room | agent_dm | project | archived. Older API rows may send anything. */
+  kind: ConversationKind | string;
   title: string;
   project_key: string | null;
   message_count: number;
+  // --- optional: added by newer backends; the UI tolerates their absence ---
+  pinned?: boolean;
+  archived_at?: string | null;
+  last_message_preview?: string | null;
+  last_message_at?: string | null;
+  updated_at?: string | null;
+  unread_count?: number;
+  participant_agent_keys?: string[];
+  /** Optional free-form room state from the backend (e.g. "open", "blocked"). */
+  status?: string | null;
 }
+
+export type MessageDeliveryStatus = "sending" | "sent" | "failed" | "queued" | "running" | "done" | string;
 
 export interface WarRoomMessage {
   id: string;
@@ -164,4 +236,20 @@ export interface WarRoomMessage {
   mentions: string[];
   task_event: Record<string, unknown> | null;
   created_at: string;
+  // --- optional: added by newer backends ---
+  event_kind?: string | null;
+  status?: MessageDeliveryStatus | null;
+  client_message_id?: string | null;
+  author_display_name?: string | null;
+}
+
+/** Normalised result of POST /messages (the API may return a bare message or `{ message, followups }`). */
+export interface PostMessageResult {
+  message: WarRoomMessage;
+  followups: WarRoomMessage[];
+}
+
+export interface CreateConversationOptions {
+  kind?: ConversationKind;
+  participantAgentKeys?: string[];
 }

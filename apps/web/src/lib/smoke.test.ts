@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { translate } from "./i18n";
 import { ALL_NAV_ITEMS, findNavItem } from "./nav";
 import { isPublicPath } from "./route-guard";
 import { safeNext } from "./safe-next";
@@ -17,13 +18,15 @@ describe("navigation", () => {
   });
 
   it("matches the most specific nav item", () => {
-    expect(findNavItem("/agents/builder")?.label).toBe("Agent Builder");
-    expect(findNavItem("/agents/atlas")?.label).toBe("Agents");
+    expect(findNavItem("/agents/builder")?.labelKey).toBe("nav.builder");
+    expect(findNavItem("/agents/atlas")?.labelKey).toBe("nav.agents");
+    expect(translate("en", findNavItem("/agents/builder")!.labelKey)).toBe("Agent Builder");
+    expect(translate("fr", findNavItem("/agents/builder")!.labelKey)).toBe("Créateur d’agents");
   });
 
-  it("only overview, agents and brand are live", () => {
+  it("marks live routes that already have real data", () => {
     const live = ALL_NAV_ITEMS.filter((i) => i.phase === null).map((i) => i.href);
-    expect(live.sort()).toEqual(["/agents", "/brand", "/overview"]);
+    expect(live.sort()).toEqual(["/agents", "/brand", "/overview", "/settings", "/war-room"]);
   });
 });
 

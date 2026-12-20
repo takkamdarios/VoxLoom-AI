@@ -1,20 +1,26 @@
-# Traceability matrix (Phase 0–1 focus)
+# Traceability matrix
 
 | Feature | Endpoint / Screen | Test | Phase | Status |
 |---------|-------------------|------|-------|--------|
-| Health | `GET /health` | `test_health` | 0 | IN_PROGRESS |
-| Auth register/login | `/auth/*`, `/login` | `test_auth_*` | 1 | IN_PROGRESS |
-| Workspaces | `/workspaces` | `test_workspace_isolation` | 1 | IN_PROGRESS |
-| Brand profile | `/brand`, `/brand` UI | `test_brand_profile` | 1 | IN_PROGRESS |
-| Vocabulary rules | `/brand/vocabulary` | `test_vocab_rules` | 1 | IN_PROGRESS |
-| Agent registry (35) | `/agents`, `/agents` UI | `test_agents_count` | 1 | IN_PROGRESS |
-| DEMO dashboard math | `/metrics/demo`, `/overview` | `test_demo_metrics` | 1 | IN_PROGRESS |
-| Signal Beacon brand | `public/brand/*` | visual / unit | 1 | IN_PROGRESS |
-| App shell routes | all nav routes | e2e smoke | 1 | IN_PROGRESS |
-| War Room persist | `/war-room/*`, `/war-room` UI | `test_war_room_*` | 2 | TESTED_MOCK |
-| War Room SSE / Atlas graph | — | — | 2 | NOT_STARTED |
-| Judge pipeline | review APIs | — | 2 | NOT_STARTED |
-| TikTok connector | `/connections/tiktok` | — | 3 | NOT_STARTED |
-| FFmpeg render | media worker | — | 4 | NOT_STARTED |
-| Scheduler / outbox | jobs | — | 5 | NOT_STARTED |
-| Meta/YouTube/SIWC | connectors | — | 6 | NOT_STARTED |
+| Health | `GET /health` | `test_health` | 0 | TESTED_MOCK |
+| Auth register/login | `/auth/*`, `/login` | `test_A02_*`, `test_auth_*` | 1 | TESTED_MOCK |
+| Workspaces / tenancy | `/workspaces`, header scope | `test_A06_*`–`A08_*`, `test_tenancy` | 1 | TESTED_MOCK |
+| Brand profile | `/brand`, `/brand` UI | `test_brand_*` / matrix E | 1 | TESTED_MOCK |
+| Vocabulary rules | `/brand/vocabulary` | `test_vocab_*`, `test_E01_*` | 1 | TESTED_MOCK |
+| Agent registry (35) | `/agents`, `/agents` UI | `test_agents_*`, `test_D10_*` | 1 | TESTED_MOCK |
+| DEMO dashboard math | `/metrics/demo` (demo only) | `test_demo_metrics`, `test_I01_*` | 1 | TESTED_MOCK (opt-in seed) |
+| Signal Beacon brand | `public/brand/*` | visual / unit | 1 | TESTED_MOCK |
+| App shell + i18n/themes | nav, locale, theme | vitest + locale API | 1 | TESTED_MOCK |
+| War Room collaboration API | `/war-room/*` | `test_war_room_*`, `test_C01_*`–`C10_*` | 2 | TESTED_MOCK |
+| War Room UI shell | `/war-room` | vitest `war-room.test.tsx`, B01–B08 API-only | 2 | TESTED_MOCK |
+| War Room SSE | `/war-room/.../events` | `test_C08_*`, `test_sse_*` | 2 | TESTED_MOCK |
+| Connections lifecycle | `/connections/*`, `/connections` UI | `test_connections_*`, G/H matrix | 3 | TESTED_MOCK |
+| QA seed / purge / verify | `app.scripts.qa_*` | `test_L06_*`–`L10_*` | QA | TESTED_MOCK |
+| Atlas/Sentinel graph | — | D01–D03 SKIPPED | 2 | NOT_STARTED |
+| Judge pipeline | review APIs | E07–E10 SKIPPED | 2 | NOT_STARTED |
+| Live TikTok/Meta/YouTube | OAuth | H01–H06 BLOCKED_EXTERNAL | 3 | BLOCKED_EXTERNAL |
+| FFmpeg render | media worker | J01–J10 SKIPPED | 4 | NOT_STARTED |
+| Scheduler / outbox | jobs | K01–K06 SKIPPED | 5 | NOT_STARTED |
+| Meta/YouTube/SIWC live | connectors | — | 6 | BLOCKED_EXTERNAL |
+
+Full 120-ID results: `docs/QA_TEST_MATRIX.md`.

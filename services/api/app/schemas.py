@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field  # Field used by LocaleUpdateIn + RegisterIn
 
 
 class HealthOut(BaseModel):
@@ -27,6 +27,10 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+
+
+class LocaleUpdateIn(BaseModel):
+    locale: str = Field(pattern="^(en|fr)$")
 
 
 class UserOut(BaseModel):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.schemas import DemoMetricsOut, OverviewOut, WorkspaceOut
+from app.services.connections import connection_summary
 from app.services.demo_metrics import compute_demo_metrics
 from app.agents.registry import expected_agent_count
 from app.db import get_db
@@ -52,11 +53,5 @@ def overview(db: Session = Depends(get_db), ctx=Depends(workspace_from_header)) 
         agent_count=expected_agent_count(),
         open_tasks=int(open_tasks),
         demo_metrics=demo,
-        connection_summary={
-            "tiktok": "disconnected",
-            "instagram": "disconnected",
-            "youtube": "disconnected",
-            "openai": "disconnected",
-            "whatsapp": "disconnected",
-        },
+        connection_summary=connection_summary(db, workspace.id),
     )

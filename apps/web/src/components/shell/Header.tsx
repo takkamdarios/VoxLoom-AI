@@ -3,12 +3,16 @@
 import clsx from "clsx";
 import { Bell, Check, ChevronsUpDown, LogOut, Menu, Search, Settings, User } from "lucide-react";
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { useAuth } from "@/lib/auth-context";
+import { useT } from "@/lib/i18n/locale-context";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Badge } from "@/components/ui/primitives";
 
 export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () => void; onOpenMobileNav: () => void }) {
   const { user, workspaces, workspace, setWorkspaceId, logout } = useAuth();
+  const t = useT();
   const initials = (user?.display_name ?? "?")
     .split(/\s+/)
     .map((p) => p[0])
@@ -22,27 +26,28 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
         type="button"
         className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
         onClick={onOpenMobileNav}
-        aria-label="Open navigation"
+        aria-label={t("common.openNav")}
       >
         <Menu size={20} />
       </button>
 
-      {/* Search → command palette */}
       <button
         type="button"
         onClick={onOpenPalette}
         className="group flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border bg-surface/70 px-3.5 text-left text-sm text-muted transition hover:border-cyan/40 md:max-w-md"
-        aria-label="Search or jump to…"
+        aria-label={t("common.search")}
       >
         <Search size={16} aria-hidden="true" />
-        <span className="flex-1 truncate">Search or jump to…</span>
+        <span className="flex-1 truncate">{t("common.search")}</span>
         <kbd className="hidden rounded-md border bg-bg/60 px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline">Ctrl K</kbd>
       </button>
 
       <div className="ml-auto flex items-center gap-2">
-        {/* Workspace selector */}
+        <ThemeSwitcher compact className="hidden sm:inline-flex" />
+        <LanguageSwitcher compact className="hidden sm:inline-flex" />
+
         <Dropdown
-          label="Workspaces"
+          label={t("common.workspaces")}
           trigger={({ open, toggle }) => (
             <button
               type="button"
@@ -52,16 +57,22 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
               className="flex h-10 max-w-[220px] items-center gap-2 rounded-xl border bg-surface/70 px-3 text-sm transition hover:border-cyan/40"
             >
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald" aria-hidden="true" />
-              <span className="hidden truncate font-medium sm:inline">{workspace?.name ?? "No workspace"}</span>
-              {workspace?.is_demo && <Badge tone="amber" className="hidden uppercase md:inline-flex">Demo</Badge>}
+              <span className="hidden truncate font-medium sm:inline">{workspace?.name ?? t("common.noWorkspace")}</span>
+              {workspace?.is_demo && (
+                <Badge tone="amber" className="hidden uppercase md:inline-flex">
+                  {t("common.demo")}
+                </Badge>
+              )}
               <ChevronsUpDown size={14} className="shrink-0 text-muted" aria-hidden="true" />
             </button>
           )}
         >
           {(close) => (
             <div className="max-h-80 overflow-y-auto">
-              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Workspaces</div>
-              {workspaces.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">No workspaces found.</p>}
+              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+                {t("common.workspaces")}
+              </div>
+              {workspaces.length === 0 && <p className="px-2.5 py-2 text-sm text-muted">{t("common.noWorkspaces")}</p>}
               {workspaces.map((w) => (
                 <button
                   key={w.id}
@@ -79,9 +90,13 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{w.name}</span>
-                    <span className="block truncate text-xs text-muted">{w.role ?? "member"}</span>
+                    <span className="block truncate text-xs text-muted">{w.role ?? t("common.member")}</span>
                   </span>
-                  {w.is_demo && <Badge tone="amber" className="uppercase">Demo</Badge>}
+                  {w.is_demo && (
+                    <Badge tone="amber" className="uppercase">
+                      {t("common.demo")}
+                    </Badge>
+                  )}
                   {w.id === workspace?.id && <Check size={14} className="text-emerald" aria-hidden="true" />}
                 </button>
               ))}
@@ -89,16 +104,15 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
           )}
         </Dropdown>
 
-        {/* Notifications */}
         <Dropdown
-          label="Notifications"
+          label={t("common.notifications")}
           trigger={({ toggle, open }) => (
             <button
               type="button"
               onClick={toggle}
               aria-haspopup="menu"
               aria-expanded={open}
-              aria-label="Notifications"
+              aria-label={t("common.notifications")}
               className="relative flex h-10 w-10 items-center justify-center rounded-xl border bg-surface/70 text-muted transition hover:border-cyan/40 hover:text-fg"
             >
               <Bell size={17} />
@@ -108,27 +122,24 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
         >
           {(close) => (
             <div className="p-3">
-              <p className="text-sm font-semibold">Notifications</p>
-              <p className="mt-2 text-sm text-muted">
-                No notifications. Delivery (in-app, email, WhatsApp) arrives in Phase 5 — nothing is simulated here.
-              </p>
+              <p className="text-sm font-semibold">{t("common.notifications")}</p>
+              <p className="mt-2 text-sm text-muted">{t("common.noNotifications")}</p>
               <Link href="/notifications" onClick={close} className="mt-3 inline-block text-xs font-semibold text-cyan hover:underline">
-                Open notifications
+                {t("common.openNotifications")}
               </Link>
             </div>
           )}
         </Dropdown>
 
-        {/* Profile */}
         <Dropdown
-          label="Profile"
+          label={t("common.profileMenu")}
           trigger={({ toggle, open }) => (
             <button
               type="button"
               onClick={toggle}
               aria-haspopup="menu"
               aria-expanded={open}
-              aria-label="Profile menu"
+              aria-label={t("common.profileMenu")}
               className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald to-cyan text-sm font-bold text-bg"
             >
               {initials || <User size={16} />}
@@ -141,13 +152,17 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
                 <p className="truncate text-sm font-semibold">{user?.display_name}</p>
                 <p className="truncate text-xs text-muted">{user?.email}</p>
               </div>
+              <div className="space-y-3 border-b px-3 py-2 sm:hidden">
+                <ThemeSwitcher />
+                <LanguageSwitcher />
+              </div>
               <Link
                 href="/settings"
                 onClick={close}
                 role="menuitem"
                 className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-fg"
               >
-                <Settings size={15} /> Settings
+                <Settings size={15} /> {t("common.settings")}
               </Link>
               <button
                 type="button"
@@ -158,7 +173,7 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
                 }}
                 className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-danger"
               >
-                <LogOut size={15} /> Sign out
+                <LogOut size={15} /> {t("common.signOut")}
               </button>
             </div>
           )}

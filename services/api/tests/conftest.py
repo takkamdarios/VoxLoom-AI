@@ -9,9 +9,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
-os.environ.setdefault("AUTH_SECRET", "test-secret")
-os.environ.setdefault("DEMO_WORKSPACE_ENABLED", "true")
+# Force test DB — do not use setdefault (a developer shell may already export Postgres).
+os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+os.environ["AUTH_SECRET"] = "test-secret"
+os.environ["DEMO_WORKSPACE_ENABLED"] = "true"
+os.environ.setdefault("APP_ENV", "test")
+
+from app.config import get_settings
+
+get_settings.cache_clear()
 
 from app.agents.registry import AGENTS
 from app.db import Base, get_db
@@ -19,6 +25,20 @@ from app.main import app
 from app.models.agent import AgentDefinition
 from app.models.user import Membership, Role, User, Workspace
 from app.security import hash_password
+
+# Rebind engine if app.db was imported with a stale settings cache in rare cases.
+import app.db as app_db
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+_test_engine = create_engine(
+    "sqlite+pysqlite:///:memory:",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+app_db.engine = _test_engine
+app_db.SessionLocal = sessionmaker(bind=_test_engine, autocommit=False, autoflush=False)
 
 
 @pytest.fixture()

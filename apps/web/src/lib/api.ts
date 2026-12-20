@@ -1,6 +1,9 @@
 import type {
   Agent,
   AgentTask,
+  ConnectOptions,
+  Connection,
+  ConnectionAction,
   CreatorProfile,
   CreatorProfileInput,
   LoginInput,
@@ -8,6 +11,9 @@ import type {
   Overview,
   RegisterInput,
   Conversation,
+  CreateConversationOptions,
+  PostMessageResult,
+  User,
   VocabCheck,
   VocabularyInput,
   VocabularyRules,
@@ -99,6 +105,8 @@ export const api = {
   register: (input: RegisterInput) => apiFetch<Me>("/auth/register", { method: "POST", body: input, workspaceId: null }),
   logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST", workspaceId: null }),
   me: (signal?: AbortSignal) => apiFetch<Me>("/auth/me", { workspaceId: null, signal }),
+  updateLocale: (locale: "en" | "fr") =>
+    apiFetch<User>("/auth/me/locale", { method: "PATCH", body: { locale }, workspaceId: null }),
   workspaces: () => apiFetch<Workspace[]>("/workspaces", { workspaceId: null }),
 
   // workspace-scoped
@@ -120,13 +128,44 @@ export const api = {
   checkVocabulary: (text: string, platform?: string, workspaceId?: string) =>
     apiFetch<VocabCheck>("/brand/vocabulary/check", { method: "POST", body: { text, platform }, workspaceId }),
 
+  // connections
+  connections: (workspaceId?: string, signal?: AbortSignal) =>
+    apiFetch<Connection[]>("/connections", { workspaceId, signal }),
+  connectionsConnect: (providerKey: string, opts: ConnectOptions = {}, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(providerKey)}/connect`, {
+      method: "POST",
+      body: { mode: opts.mode ?? "mock", ...(opts.simulate ? { simulate: opts.simulate } : {}) },
+      workspaceId,
+    }),
+  connectionsTest: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/test`, { method: "POST", workspaceId }),
+  connectionsRefresh: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/refresh`, { method: "POST", workspaceId }),
+  connectionsDisconnect: (id: string, workspaceId?: string) =>
+    apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/disconnect`, { method: "POST", workspaceId }),
+
   // war room
   conversations: (workspaceId?: string, signal?: AbortSignal) =>
     apiFetch<Conversation[]>("/war-room/conversations", { workspaceId, signal }),
-  createConversation: (title: string, workspaceId?: string) =>
+  createConversation: (title: string, workspaceId?: string, opts: CreateConversationOptions = {}) =>
     apiFetch<Conversation>("/war-room/conversations", {
       method: "POST",
-      body: { title, kind: "war_room" },
+      body: {
+        title,
+        kind: opts.kind ?? "war_room",
+        ...(opts.participantAgentKeys?.length ? { participant_agent_keys: opts.participantAgentKeys } : {}),
+      },
+      workspaceId,
+    }),
+  /** Best-effort: older backends may 404/405 — callers must tolerate failure. */
+  updateConversation: (
+    conversationId: string,
+    patch: { pinned?: boolean; archived?: boolean },
+    workspaceId?: string,
+  ) =>
+    apiFetch<Conversation>(`/war-room/conversations/${encodeURIComponent(conversationId)}`, {
+      method: "PATCH",
+      body: patch,
       workspaceId,
     }),
   messages: (conversationId: string, afterSequence = 0, workspaceId?: string, signal?: AbortSignal) =>
@@ -134,10 +173,32 @@ export const api = {
       `/war-room/conversations/${encodeURIComponent(conversationId)}/messages?after_sequence=${afterSequence}`,
       { workspaceId, signal },
     ),
-  postMessage: (conversationId: string, body: string, workspaceId?: string) =>
-    apiFetch<WarRoomMessage>(`/war-room/conversations/${encodeURIComponent(conversationId)}/messages`, {
+  postMessage: async (
+    conversationId: string,
+    body: string,
+    workspaceId?: string,
+    opts: { clientMessageId?: string; signal?: AbortSignal } = {},
+  ): Promise<PostMessageResult> => {
+    const raw = await apiFetch<unknown>(`/war-room/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",
-      body: { body },
+      body: { body, ...(opts.clientMessageId ? { client_message_id: opts.clientMessageId } : {}) },
       workspaceId,
-    }),
+      signal: opts.signal,
+    });
+    return normalizePostMessage(raw);
+  },
 };
+
+/** Accepts either a bare message or `{ message, followups }`. */
+export function normalizePostMessage(raw: unknown): PostMessageResult {
+  if (raw && typeof raw === "object" && "message" in raw && (raw as { message?: unknown }).message) {
+    const r = raw as { message: WarRoomMessage; followups?: unknown };
+    return { message: r.message, followups: Array.isArray(r.followups) ? (r.followups as WarRoomMessage[]) : [] };
+  }
+  return { message: raw as WarRoomMessage, followups: [] };
+}
+
+/** Path (relative to API_URL) of the optional SSE stream for a room. */
+export function warRoomEventsPath(conversationId: string, afterSequence: number): string {
+  return `/war-room/conversations/${encodeURIComponent(conversationId)}/events?after_sequence=${afterSequence}`;
+}

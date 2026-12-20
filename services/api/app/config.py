@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://voxloom:voxloom@localhost:5433/voxloom"
     redis_url: str = "redis://localhost:6380/0"
 
-    demo_workspace_enabled: bool = True
+    demo_workspace_enabled: bool = False
     external_writes_enabled: bool = False
     default_timezone: str = "Europe/Brussels"
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AuthLocaleBridge } from "@/lib/i18n/locale-context";
 import { api, ApiError } from "./api";
 import type { Me, User, Workspace } from "./types";
 import { resolveWorkspaceId, setStoredWorkspaceId } from "./workspace-storage";
@@ -84,7 +85,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [status, error, me, workspaceId, setWorkspaceId, logout]);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <AuthLocaleBridge userLocale={me?.user.locale} />
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

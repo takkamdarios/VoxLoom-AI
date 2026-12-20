@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "@/lib/i18n/locale-context";
 import { safeNext } from "@/lib/safe-next";
 import { resolveWorkspaceId } from "@/lib/workspace-storage";
 
 export default function LoginPage() {
   const router = useRouter();
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,10 +30,10 @@ export default function LoginPage() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? "Invalid email or password."
+          ? t("auth.invalidCredentials")
           : err instanceof Error
             ? err.message
-            : "Sign in failed.",
+            : t("auth.signInFailed"),
       );
       setBusy(false);
     }
@@ -39,12 +41,14 @@ export default function LoginPage() {
 
   return (
     <div className="vl-card p-7">
-      <h1 className="text-xl font-bold tracking-tight">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Welcome back to your VoxLoom workspace.</p>
+      <h1 className="text-xl font-bold tracking-tight">{t("auth.signIn")}</h1>
+      <p className="mt-1 text-sm text-muted">{t("auth.welcomeBack")}</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div>
-          <label htmlFor="email" className="vl-label">Email</label>
+          <label htmlFor="email" className="vl-label">
+            {t("auth.email")}
+          </label>
           <input
             id="email"
             type="email"
@@ -58,7 +62,9 @@ export default function LoginPage() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="vl-label">Password</label>
+          <label htmlFor="password" className="vl-label">
+            {t("auth.password")}
+          </label>
           <input
             id="password"
             type="password"
@@ -79,14 +85,14 @@ export default function LoginPage() {
 
         <button type="submit" className="vl-btn-primary w-full" disabled={busy || !email || !password}>
           {busy && <Loader size={16} className="animate-spin" aria-hidden="true" />}
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? t("auth.signingIn") : t("auth.signIn")}
         </button>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted">
-        New to VoxLoom?{" "}
+        {t("auth.newToVoxLoom")}{" "}
         <Link href="/register" className="font-semibold text-cyan hover:underline">
-          Create a workspace
+          {t("auth.createWorkspace")}
         </Link>
       </p>
     </div>
