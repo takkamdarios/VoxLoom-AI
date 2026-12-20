@@ -106,7 +106,7 @@ export function OverviewDashboard() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {filteredConnections.map(([key, state]) => (
               <li key={key} className="flex items-start gap-3 rounded-xl border bg-bg/40 p-3.5">
-                <ProviderBrandIcon provider={key} size={28} />
+                <ProviderBrandIcon providerKey={key} size={28} />
                 <div className="min-w-0">
                   <p className="text-sm font-medium capitalize">{key.replace(/_/g, " ")}</p>
                   <div className="mt-1.5">
