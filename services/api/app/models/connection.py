@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.db import Base
@@ -73,6 +73,10 @@ class ConnectionAccount(Base):
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_health_ping_ms: Mapped[int | None] = mapped_column(Integer)
+    last_health_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # ok | auth_failure | timeout | rate_limit | network | stale
+    last_health_category: Mapped[str | None] = mapped_column(String(32))
     is_mock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     qa_run_id: Mapped[str | None] = mapped_column(String(120))
     # Redacted placeholder only (e.g. "enc:mock:ab12cd34"). Never a real token or secret.

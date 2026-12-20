@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { CommandPalette } from "./CommandPalette";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
+import { WorkspaceTabs } from "./WorkspaceTabs";
 
 const COLLAPSE_KEY = "voxloom.sidebarCollapsed";
 
@@ -99,6 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onOpenPalette={() => setPaletteOpen(true)} onOpenMobileNav={() => setMobileOpen(true)} />
+        <WorkspaceTabs />
         <motion.main
             key={pathname}
             className="flex-1 px-4 py-6 md:px-8"

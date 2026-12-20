@@ -1,8 +1,9 @@
 "use client";
 
+import { CapabilityGate } from "@/components/ui/CapabilityGate";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
-import { Badge, Card, DemoBadge, PageHeader, PhaseState } from "@/components/ui/primitives";
+import { Badge, Card, DemoBadge, PageHeader } from "@/components/ui/primitives";
 import { useAuth } from "@/lib/auth-context";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { useTheme } from "@/lib/theme/theme-context";
@@ -65,7 +66,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-6">
-        <PhaseState title={t("settings.membersTitle")} phase={2} description={t("settings.membersDesc")} />
+        <CapabilityGate title={t("settings.membersTitle")} message={t("settings.membersDesc")} />
       </div>
     </>
   );

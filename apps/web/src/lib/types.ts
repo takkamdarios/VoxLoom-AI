@@ -5,6 +5,26 @@ export interface User {
   email: string;
   display_name: string;
   locale: string;
+  /** Personal IANA timezone; null/absent => follows the workspace timezone. */
+  timezone?: string | null;
+}
+
+export interface ProfileUpdateInput {
+  display_name?: string;
+  locale?: "en" | "fr";
+  /** IANA name; explicit `null` clears the personal timezone. */
+  timezone?: string | null;
+}
+
+export interface PasswordChangeInput {
+  current_password: string;
+  new_password: string;
+  revoke_other_sessions?: boolean;
+}
+
+export interface PasswordChangeResult {
+  ok: boolean;
+  revoked_other_sessions: number;
 }
 
 export interface Workspace {
@@ -135,9 +155,17 @@ export interface Connection {
   live_usable: boolean;
   qa_run_id: string | null;
   has_token_ref: boolean;
+  /** Last health ping (set by Test). Mock connections produce simulated pings. */
+  last_health_ping_ms?: number | null;
+  last_health_checked_at?: string | null;
+  last_health_category?: HealthCategory | string | null;
+  /** Optional free-form provider metadata; only used for allowlisted external profile links. */
+  metadata?: Record<string, unknown> | null;
   created_at: string | null;
   updated_at: string | null;
 }
+
+export type HealthCategory = "ok" | "auth_failure" | "timeout" | "rate_limit" | "network" | "stale";
 
 export interface ConnectionAction {
   ok: boolean;
@@ -145,6 +173,10 @@ export interface ConnectionAction {
   message: string;
   transitions: string[];
   connection: Connection;
+  /** Health ping — populated by POST /connections/{id}/test only. */
+  ping_ms?: number | null;
+  checked_at?: string | null;
+  category?: HealthCategory | string | null;
 }
 
 export interface ConnectOptions {
@@ -252,4 +284,75 @@ export interface PostMessageResult {
 export interface CreateConversationOptions {
   kind?: ConversationKind;
   participantAgentKeys?: string[];
+}
+
+/** GET/PUT /permissions. `connection_id: null` is the workspace default template. */
+export type PermissionSource = "connection" | "workspace_default" | "system_default";
+
+export interface PermissionsState {
+  workspace_id: string;
+  connection_id: string | null;
+  /** Scope version (0 => nothing stored yet, everything is a default). */
+  version: number;
+  permissions: Record<string, boolean>;
+  sources: Record<string, PermissionSource | string>;
+  /** Documented always-denied actions (delete_*). They are never grantable and never rendered as toggles. */
+  forbidden_actions: string[];
+}
+
+export interface PermissionsUpdateInput {
+  connection_id: string | null;
+  permissions: Record<string, boolean>;
+  expected_version?: number;
+}
+
+export interface PermissionCheckInput {
+  action_key: string;
+  connection_id?: string | null;
+  agent_key?: string | null;
+}
+
+export interface PermissionCheckResult {
+  allowed: boolean;
+  action_key: string;
+  connection_id: string | null;
+  agent_key: string | null;
+  reasons: string[];
+}
+
+export type AlertSeverity = "info" | "success" | "warning" | "error" | "critical";
+
+export interface Alert {
+  id: string;
+  workspace_id: string;
+  user_id: string | null;
+  category: string;
+  severity: AlertSeverity | string;
+  title: string;
+  body: string | null;
+  href: string | null;
+  fingerprint: string;
+  read_at: string | null;
+  acknowledged_at: string | null;
+  metadata: Record<string, unknown>;
+  qa_run_id: string | null;
+  created_at: string | null;
+}
+
+export interface AlertListParams {
+  unread?: boolean;
+  category?: string;
+  severity?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AlertUpdateResult {
+  updated: number;
+  unread: number;
+}
+
+export interface AlertUnreadCount {
+  unread: number;
+  by_category: Record<string, number>;
 }

@@ -1,16 +1,8 @@
-﻿import type { Metadata } from "next";
-import { PhasePage } from "@/components/ui/PhasePage";
+import type { Metadata } from "next";
+import { CapabilityGate } from "@/components/ui/CapabilityGate";
 
 export const metadata: Metadata = { title: "Studio" };
 
 export default function Page() {
-  return (
-    <PhasePage
-      href="/studio"
-      planned={[
-    "Media library and FFmpeg render pipeline",
-    "Provider adapters with budget gates",
-      ]}
-    />
-  );
+  return <CapabilityGate id="studio" />;
 }

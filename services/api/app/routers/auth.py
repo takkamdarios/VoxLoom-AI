@@ -4,13 +4,25 @@ import re
 import uuid
 from datetime import UTC, datetime
 
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
 from app.models.user import Membership, Role, SessionToken, User, Workspace
-from app.schemas import LocaleUpdateIn, LoginIn, MeOut, RegisterIn, UserOut, WorkspaceOut
+from app.schemas import (
+    EmailChangeIn,
+    LocaleUpdateIn,
+    LoginIn,
+    MeOut,
+    PasswordChangeIn,
+    ProfileUpdateIn,
+    RegisterIn,
+    UserOut,
+    WorkspaceOut,
+)
 from app.security import create_session, get_current_user, hash_password, hash_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -123,3 +135,80 @@ def update_locale(
     db.commit()
     db.refresh(user)
     return UserOut.model_validate(user)
+
+
+@router.patch("/me/profile", response_model=UserOut)
+def update_profile(
+    payload: ProfileUpdateIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> UserOut:
+    fields = payload.model_fields_set
+    if payload.display_name is not None:
+        name = payload.display_name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="display_name must not be blank")
+        user.display_name = name
+    if payload.locale is not None:
+        user.locale = payload.locale
+    if "timezone" in fields:
+        if payload.timezone is None:
+            user.timezone = None  # explicit null clears the personal timezone
+        else:
+            try:
+                ZoneInfo(payload.timezone)
+            except (ZoneInfoNotFoundError, ValueError, OSError):
+                raise HTTPException(status_code=422, detail=f"Unknown timezone '{payload.timezone}'")
+            user.timezone = payload.timezone
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+@router.post("/me/password")
+def change_password(
+    payload: PasswordChangeIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    voxloom_session: str | None = Cookie(default=None),
+) -> dict:
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="New password must differ from the current password")
+    user.password_hash = hash_password(payload.new_password)
+    db.add(user)
+
+    revoked = 0
+    if payload.revoke_other_sessions:
+        current_hash = hash_token(voxloom_session) if voxloom_session else None
+        now = datetime.now(UTC)
+        others = (
+            db.query(SessionToken)
+            .filter(SessionToken.user_id == user.id, SessionToken.revoked_at.is_(None))
+            .all()
+        )
+        for row in others:
+            if row.token_hash != current_hash:
+                row.revoked_at = now
+                revoked += 1
+    db.commit()
+    return {"ok": True, "revoked_other_sessions": revoked}
+
+
+@router.post("/me/email")
+def change_email(payload: EmailChangeIn, user: User = Depends(get_current_user)) -> dict:
+    # No mailer/SMTP is configured, so a verification email cannot be sent. Never change the
+    # address without verification.
+    raise HTTPException(
+        status_code=501,
+        detail={
+            "code": "BLOCKED_EXTERNAL",
+            "message": (
+                "Email change requires sending a verification email, but no mailer (SMTP) is configured. "
+                "No change was made."
+            ),
+            "missing_credentials": ["SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"],
+        },
+    )

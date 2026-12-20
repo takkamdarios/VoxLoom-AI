@@ -3,8 +3,10 @@
 import clsx from "clsx";
 import { Bell, Check, ChevronsUpDown, LogOut, Menu, Search, Settings, User } from "lucide-react";
 import Link from "next/link";
+import { useAlertSummary } from "@/components/alerts/useAlertSummary";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { categoryLabel, isUnread, safeInternalHref, severityTone } from "@/lib/alerts";
 import { useAuth } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n/locale-context";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -13,6 +15,8 @@ import { Badge } from "@/components/ui/primitives";
 export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () => void; onOpenMobileNav: () => void }) {
   const { user, workspaces, workspace, setWorkspaceId, logout } = useAuth();
   const t = useT();
+  const alerts = useAlertSummary(5);
+  const unreadLabel = alerts.unread > 99 ? "99+" : String(alerts.unread);
   const initials = (user?.display_name ?? "?")
     .split(/\s+/)
     .map((p) => p[0])
@@ -109,28 +113,87 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
           trigger={({ toggle, open }) => (
             <button
               type="button"
-              onClick={toggle}
+              onClick={() => {
+                if (!open) void alerts.refresh();
+                toggle();
+              }}
               aria-haspopup="menu"
               aria-expanded={open}
-              aria-label={t("common.notifications")}
+              aria-label={
+                alerts.unread > 0
+                  ? t("alerts.bellLabelUnread", { count: alerts.unread })
+                  : t("common.notifications")
+              }
               className="relative flex h-10 w-10 items-center justify-center rounded-xl border bg-surface/70 text-muted transition hover:border-cyan/40 hover:text-fg"
             >
               <Bell size={17} />
+              {alerts.unread > 0 && (
+                <span
+                  data-testid="alerts-unread-badge"
+                  aria-hidden="true"
+                  className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cyan px-1 text-[10px] font-bold leading-none text-bg"
+                >
+                  {unreadLabel}
+                </span>
+              )}
             </button>
           )}
           panelClassName="w-80"
         >
           {(close) => (
             <div className="p-3">
-              <p className="text-sm font-semibold">{t("common.notifications")}</p>
-              <p className="mt-2 text-sm text-muted">{t("common.noNotifications")}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">{t("common.notifications")}</p>
+                {alerts.unread > 0 && (
+                  <Badge tone="cyan" className="tabular-nums">
+                    {t("alerts.unreadBadge", { count: alerts.unread })}
+                  </Badge>
+                )}
+              </div>
+              {alerts.failed && <p className="mt-2 text-sm text-danger">{t("alerts.bellFailed")}</p>}
+              {!alerts.failed && alerts.recent.length === 0 && (
+                <p className="mt-2 text-sm text-muted">
+                  {alerts.loading ? t("common.loading") + "…" : t("common.noNotifications")}
+                </p>
+              )}
+              {alerts.recent.length > 0 && (
+                <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
+                  {alerts.recent.map((a) => {
+                    const href = safeInternalHref(a.href) ?? "/notifications";
+                    const unread = isUnread(a);
+                    return (
+                      <li key={a.id}>
+                        <Link
+                          href={href}
+                          onClick={close}
+                          role="menuitem"
+                          className="flex items-start gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-bg/60"
+                        >
+                          <span
+                            className={clsx("mt-1.5 h-2 w-2 shrink-0 rounded-full", unread ? "bg-cyan" : "bg-border")}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className={clsx("block truncate text-sm", unread ? "font-semibold" : "text-muted")}>
+                              {a.title}
+                            </span>
+                            <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                              <Badge tone={severityTone(a.severity)}>{categoryLabel(t, a.category)}</Badge>
+                              <span className="sr-only">{unread ? t("alerts.unread") : t("alerts.read")}</span>
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <Link href="/notifications" onClick={close} className="mt-3 inline-block text-xs font-semibold text-cyan hover:underline">
                 {t("common.openNotifications")}
               </Link>
             </div>
           )}
         </Dropdown>
-
         <Dropdown
           label={t("common.profileMenu")}
           trigger={({ toggle, open }) => (
@@ -157,10 +220,18 @@ export function Header({ onOpenPalette, onOpenMobileNav }: { onOpenPalette: () =
                 <LanguageSwitcher />
               </div>
               <Link
-                href="/settings"
+                href="/settings/profile"
                 onClick={close}
                 role="menuitem"
                 className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-fg"
+              >
+                <User size={15} /> {t("common.myProfile")}
+              </Link>
+              <Link
+                href="/settings"
+                onClick={close}
+                role="menuitem"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-bg/60 hover:text-fg"
               >
                 <Settings size={15} /> {t("common.settings")}
               </Link>

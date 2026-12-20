@@ -1,16 +1,8 @@
-﻿import type { Metadata } from "next";
-import { PhasePage } from "@/components/ui/PhasePage";
+import type { Metadata } from "next";
+import { CapabilityGate } from "@/components/ui/CapabilityGate";
 
 export const metadata: Metadata = { title: "Approvals" };
 
 export default function Page() {
-  return (
-    <PhasePage
-      href="/approvals"
-      planned={[
-    "Review queue for every agent-produced draft",
-    "Approve, request changes, or reject with audit trail",
-      ]}
-    />
-  );
+  return <CapabilityGate id="approvals" />;
 }

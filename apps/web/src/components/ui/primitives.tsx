@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { TriangleAlert, Unplug, FlaskConical } from "lucide-react";
+import { TriangleAlert, FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n/locale-context";
 
@@ -48,16 +48,6 @@ export function DemoBadge({ className }: { className?: string }) {
   return (
     <Badge tone="amber" className={clsx("uppercase", className)}>
       <FlaskConical size={11} aria-hidden="true" /> {t("common.demoData")}
-    </Badge>
-  );
-}
-
-export function PhaseBadge({ phase }: { phase: number | null }) {
-  const t = useT();
-  if (phase === null) return <Badge tone="emerald">Live</Badge>;
-  return (
-    <Badge tone="neutral">
-      {t("common.phase")} {phase}
     </Badge>
   );
 }
@@ -120,49 +110,6 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
         <button type="button" className="vl-btn-ghost !py-1.5" onClick={onRetry}>
           Retry
         </button>
-      )}
-    </Card>
-  );
-}
-
-/**
- * Honest placeholder for a feature that is not built yet.
- * Deliberately contains no numbers, charts, or sample records.
- */
-export function PhaseState({
-  title,
-  phase,
-  description,
-  planned,
-}: {
-  title: string;
-  phase: number;
-  description: string;
-  planned?: string[];
-}) {
-  return (
-    <Card className="mx-auto max-w-2xl p-8 text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border bg-surface-2 text-cyan">
-        <Unplug size={22} aria-hidden="true" />
-      </div>
-      <div className="mb-2 flex justify-center gap-2">
-        <Badge tone="neutral">Phase {phase}</Badge>
-        <Badge tone="amber">Not connected</Badge>
-      </div>
-      <h2 className="text-lg font-semibold text-fg">{title} isn&apos;t live yet</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-        {description} This module is scheduled for Phase {phase} of the roadmap. No data is shown here because none
-        exists yet — VoxLoom never displays simulated metrics outside the labeled DEMO workspace.
-      </p>
-      {planned && planned.length > 0 && (
-        <ul className="mx-auto mt-5 max-w-md space-y-1.5 text-left text-sm text-muted">
-          {planned.map((p) => (
-            <li key={p} className="flex gap-2">
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-cyan" aria-hidden="true" />
-              {p}
-            </li>
-          ))}
-        </ul>
       )}
     </Card>
   );

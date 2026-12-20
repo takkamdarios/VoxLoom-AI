@@ -9,8 +9,8 @@ describe("i18n", () => {
   });
 
   it("translates EN and FR nav labels", () => {
-    expect(translate("en", "nav.overview")).toBe("Overview");
-    expect(translate("fr", "nav.overview")).toBe("Vue d’ensemble");
+    expect(translate("en", "nav.overview")).toBe("Dashboard");
+    expect(translate("fr", "nav.overview")).toBe("Tableau de bord");
     expect(translate("fr", "auth.signIn")).toBe("Connexion");
   });
 

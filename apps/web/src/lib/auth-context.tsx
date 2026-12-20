@@ -19,6 +19,8 @@ interface AuthContextValue {
   setWorkspaceId: (id: string) => void;
   logout: () => Promise<void>;
   reload: () => void;
+  /** Replace the cached user after a successful profile update. */
+  applyUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -70,6 +72,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }, [router]);
 
+  const applyUser = useCallback((user: User) => {
+    setMe((prev) => (prev ? { ...prev, user } : prev));
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => {
     const workspaces = me?.workspaces ?? [];
     return {
@@ -82,8 +88,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setWorkspaceId,
       logout,
       reload: () => setNonce((n) => n + 1),
+      applyUser,
     };
-  }, [status, error, me, workspaceId, setWorkspaceId, logout]);
+  }, [status, error, me, workspaceId, setWorkspaceId, logout, applyUser]);
 
   return (
     <AuthContext.Provider value={value}>

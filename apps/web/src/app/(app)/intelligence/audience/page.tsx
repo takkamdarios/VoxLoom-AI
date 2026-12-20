@@ -1,16 +1,8 @@
-﻿import type { Metadata } from "next";
-import { PhasePage } from "@/components/ui/PhasePage";
+import type { Metadata } from "next";
+import { CapabilityGate } from "@/components/ui/CapabilityGate";
 
 export const metadata: Metadata = { title: "Audience" };
 
 export default function Page() {
-  return (
-    <PhasePage
-      href="/intelligence/audience"
-      planned={[
-    "Audience segments built from connected-account analytics",
-    "Sentiment and engagement behaviour",
-      ]}
-    />
-  );
+  return <CapabilityGate id="audience" />;
 }

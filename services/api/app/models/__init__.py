@@ -1,8 +1,10 @@
 from app.models.agent import AgentDefinition, AgentTask
+from app.models.alert import Alert
 from app.models.brand import CreatorProfile, VocabularyRule
 from app.models.connection import ConnectionAccount, ConnectionStatus, ProviderKey
 from app.models.conversation import Conversation, ConversationSequence, Message
 from app.models.metrics import MetricObservation
+from app.models.permission import AgentActionPermission, PermissionAudit
 from app.models.user import Membership, SessionToken, User, Workspace
 
 __all__ = [
@@ -21,4 +23,7 @@ __all__ = [
     "ConnectionAccount",
     "ConnectionStatus",
     "ProviderKey",
+    "AgentActionPermission",
+    "PermissionAudit",
+    "Alert",
 ]

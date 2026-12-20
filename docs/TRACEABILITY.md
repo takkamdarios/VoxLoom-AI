@@ -15,6 +15,11 @@
 | War Room UI shell | `/war-room` | vitest `war-room.test.tsx`, B01–B08 API-only | 2 | TESTED_MOCK |
 | War Room SSE | `/war-room/.../events` | `test_C08_*`, `test_sse_*` | 2 | TESTED_MOCK |
 | Connections lifecycle | `/connections/*`, `/connections` UI | `test_connections_*`, G/H matrix | 3 | TESTED_MOCK |
+| Permissions (no delete) | `/permissions`, `/permissions` UI | `test_permissions_*` | Prod | TESTED_MOCK |
+| Alerts center | `/alerts*`, header bell | `test_alerts_*` | Prod | TESTED_MOCK |
+| User profile / password | `/auth/me/profile`, `/settings/profile` | `test_profile_*` | Prod | TESTED_MOCK |
+| Production nav / tabs / gates | Sidebar, WorkspaceTabs, CapabilityGate | vitest nav/tabs | Prod | TESTED_MOCK |
+| Connection health ping | `/connections/{id}/test` | `test_connection_health_*` | Prod | TESTED_MOCK |
 | QA seed / purge / verify | `app.scripts.qa_*` | `test_L06_*`–`L10_*` | QA | TESTED_MOCK |
 | Atlas/Sentinel graph | — | D01–D03 SKIPPED | 2 | NOT_STARTED |
 | Judge pipeline | review APIs | E07–E10 SKIPPED | 2 | NOT_STARTED |

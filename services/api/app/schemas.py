@@ -38,8 +38,26 @@ class UserOut(BaseModel):
     email: EmailStr
     display_name: str
     locale: str
+    timezone: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class ProfileUpdateIn(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    locale: str | None = Field(default=None, pattern="^(en|fr)$")
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)  # IANA name
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+    revoke_other_sessions: bool = False
+
+
+class EmailChangeIn(BaseModel):
+    new_email: EmailStr
+    current_password: str = Field(min_length=1, max_length=128)
 
 
 class WorkspaceOut(BaseModel):

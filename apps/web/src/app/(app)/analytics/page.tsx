@@ -1,16 +1,8 @@
-﻿import type { Metadata } from "next";
-import { PhasePage } from "@/components/ui/PhasePage";
+import type { Metadata } from "next";
+import { CapabilityGate } from "@/components/ui/CapabilityGate";
 
 export const metadata: Metadata = { title: "Analytics" };
 
 export default function Page() {
-  return (
-    <PhasePage
-      href="/analytics"
-      planned={[
-    "Cross-platform reporting from verified connector data",
-    "Exports with data provenance",
-      ]}
-    />
-  );
+  return <CapabilityGate id="analytics" />;
 }

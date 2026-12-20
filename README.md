@@ -25,18 +25,20 @@ python -m venv .venv
 pip install -r requirements.txt
 alembic upgrade head
 python -m app.scripts.seed
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8010
+# Prefer 8010; use 8011 if Windows holds a ghost listener on 8010
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8010
 ```
 
 In another terminal:
 
 ```powershell
+# If API is on 8011: $env:VOXLOOM_API_PROXY_ORIGIN="http://127.0.0.1:8011"
 pnpm --filter @voxloom/web dev
 ```
 
 - Web: http://localhost:3010
-- API docs: http://localhost:8010/docs
-- Health: http://localhost:8010/health
+- API docs: http://localhost:8010/docs (or `:8011`)
+- Health: `/health` on the API port
 
 Register a new account from the UI, or use the local owner account created for development:
 
@@ -61,4 +63,19 @@ See `docs/STATUS.md` for implementation progress and `docs/QA_*` for the War Roo
 
 ## Honesty rules
 
-Live connectors, publishing, and paid AI calls stay **disconnected / mock** until credentials and authorization are verified. Mock connections are labeled TEST ONLY and never counted as live success. Demo/QA metrics exist only inside explicitly seeded disposable workspaces.
+Live connectors, publishing, and paid AI calls stay **disconnected / mock** until credentials and authorization are verified. Demo/QA metrics exist only inside explicitly seeded disposable workspaces.
+
+### Honest gaps (not claimed live)
+
+| Area | Status | Notes |
+|------|--------|-------|
+| Atlas orchestration graph | `NOT_IMPLEMENTED` | Mentions create deterministic mock acks only |
+| Judge / Lexis / Guardian pipeline | `NOT_IMPLEMENTED` | Review gates not wired yet |
+| Playwright responsive widths | `NOT_IMPLEMENTED` | Browser matrix not installed/run |
+| FFmpeg media pipeline | `NOT_IMPLEMENTED` | Local render worker not shipped |
+| Scheduler / outbox jobs | `NOT_IMPLEMENTED` | No durable job runner yet |
+| Live OAuth (TikTok, Meta, YouTube, …) | `BLOCKED_EXTERNAL` | Needs approved apps + credentials |
+| Email verification (change address) | `BLOCKED_EXTERNAL` | No SMTP/mailer configured |
+| Avatar upload storage | `BLOCKED_EXTERNAL` | Initials fallback until object storage |
+| Mock Connections Center | `TESTED_MOCK` | Labeled **TEST ONLY** — never counted as live success |
+| Permissions / alerts / profile | `TESTED_MOCK` | Working against local API; not live providers |

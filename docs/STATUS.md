@@ -1,8 +1,17 @@
 # VoxLoom AI — Implementation Status
 
 **Last updated:** 2026-12-20  
-**Current phase focus:** Phase 2 War Room redesign + Connections lifecycle + QA sprint  
-**Overall:** IN_PROGRESS (War Room + Connections TESTED_MOCK; orchestration graph still open)
+**Current phase focus:** Production UI + permissions + alerts  
+**Overall:** IN_PROGRESS (customer-facing phase chrome removed; permissions/alerts TESTED_MOCK; live OAuth BLOCKED_EXTERNAL)
+
+### 2026-12-20 — Production UI / Connections / Permissions
+
+- Removed PhaseBadge/PhasePage from customer UI; accordion nav + workspace tabs; unfinished routes use CapabilityGate.
+- Permissions API + page (19 actions, no delete_*); alerts feed + header unread; editable profile/password.
+- Connections: brand icons, measured health ping, actions menu, ConnectingBeacon.
+- Dashboard: URL filters + collapsible panels; non-demo empty performance → Connect CTA.
+- Migration `0005` applied locally. Evidence: `docs/QA_PRODUCTION_SPRINT.md`.
+- Vitest **66 passed**; production API suites **42 passed**.
 
 ### 2026-12-20 — QA / War Room / Connections sprint
 

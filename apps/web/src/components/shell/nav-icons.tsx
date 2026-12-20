@@ -7,8 +7,10 @@ import {
   Clapperboard,
   Compass,
   Eye,
+  FileText,
   Gauge,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   Lock,
   Palette,
@@ -16,14 +18,17 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   Swords,
   TrendingUp,
+  UserRound,
   Users,
   Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import type { NavIcon } from "@/lib/nav";
+import type { NavGroupIcon, NavIcon } from "@/lib/nav";
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   overview: LayoutDashboard,
@@ -43,10 +48,19 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   analytics: ChartColumn,
   automations: Workflow,
   connections: Plug,
+  permissions: KeyRound,
   privacy: Lock,
   audit: ScrollText,
   notifications: Bell,
+  profile: UserRound,
   settings: Settings,
+};
+
+export const NAV_GROUP_ICONS: Record<NavGroupIcon, LucideIcon> = {
+  workspace: Sparkles,
+  content: FileText,
+  insights: TrendingUp,
+  management: SlidersHorizontal,
 };
 
 export { Activity };

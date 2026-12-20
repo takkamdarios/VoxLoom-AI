@@ -130,7 +130,7 @@ export default function AgentDetailPage() {
           </ul>
         ) : (
           <p className="mt-3 text-sm text-muted">
-            No tasks yet for this agent in this workspace. Orchestration arrives in Phase 2.
+            No tasks yet for this agent in this workspace. Mention it in the War Room to get started.
           </p>
         )}
       </Card>

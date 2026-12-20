@@ -13,6 +13,17 @@ import type {
   Conversation,
   CreateConversationOptions,
   PostMessageResult,
+  Alert,
+  AlertListParams,
+  AlertUnreadCount,
+  AlertUpdateResult,
+  PasswordChangeInput,
+  PasswordChangeResult,
+  PermissionCheckInput,
+  PermissionCheckResult,
+  PermissionsState,
+  PermissionsUpdateInput,
+  ProfileUpdateInput,
   User,
   VocabCheck,
   VocabularyInput,
@@ -107,7 +118,39 @@ export const api = {
   me: (signal?: AbortSignal) => apiFetch<Me>("/auth/me", { workspaceId: null, signal }),
   updateLocale: (locale: "en" | "fr") =>
     apiFetch<User>("/auth/me/locale", { method: "PATCH", body: { locale }, workspaceId: null }),
+  updateProfile: (input: ProfileUpdateInput) =>
+    apiFetch<User>("/auth/me/profile", { method: "PATCH", body: input, workspaceId: null }),
+  changePassword: (input: PasswordChangeInput) =>
+    apiFetch<PasswordChangeResult>("/auth/me/password", { method: "POST", body: input, workspaceId: null }),
+  /** Always rejects with 501 BLOCKED_EXTERNAL until a mailer is configured; the address is never changed. */
+  changeEmail: (input: { new_email: string; current_password: string }) =>
+    apiFetch<unknown>("/auth/me/email", { method: "POST", body: input, workspaceId: null }),
   workspaces: () => apiFetch<Workspace[]>("/workspaces", { workspaceId: null }),
+
+  // permissions (GET open to members; PUT owner/admin only)
+  permissions: (connectionId?: string | null, workspaceId?: string, signal?: AbortSignal) =>
+    apiFetch<PermissionsState>(
+      `/permissions${connectionId ? `?connection_id=${encodeURIComponent(connectionId)}` : ""}`,
+      { workspaceId, signal },
+    ),
+  savePermissions: (input: PermissionsUpdateInput, workspaceId?: string) =>
+    apiFetch<PermissionsState>("/permissions", { method: "PUT", body: input, workspaceId }),
+  checkPermission: (input: PermissionCheckInput, workspaceId?: string) =>
+    apiFetch<PermissionCheckResult>("/permissions/check", { method: "POST", body: input, workspaceId }),
+
+  // alerts
+  alerts: (params: AlertListParams = {}, workspaceId?: string, signal?: AbortSignal) =>
+    apiFetch<Alert[]>(`/alerts${alertQuery(params)}`, { workspaceId, signal }),
+  alertsUnreadCount: (workspaceId?: string, signal?: AbortSignal) =>
+    apiFetch<AlertUnreadCount>("/alerts/unread-count", { workspaceId, signal }),
+  alertsMarkRead: (target: { ids?: string[]; all?: boolean }, workspaceId?: string) =>
+    apiFetch<AlertUpdateResult>("/alerts/mark-read", {
+      method: "POST",
+      body: { ids: target.ids ?? [], all: target.all ?? false },
+      workspaceId,
+    }),
+  alertsAcknowledge: (ids: string[], workspaceId?: string) =>
+    apiFetch<AlertUpdateResult>("/alerts/acknowledge", { method: "POST", body: { ids }, workspaceId }),
 
   // workspace-scoped
   overview: (workspaceId?: string, signal?: AbortSignal) => apiFetch<Overview>("/overview", { workspaceId, signal }),
@@ -188,6 +231,18 @@ export const api = {
     return normalizePostMessage(raw);
   },
 };
+
+/** Build the `?unread=…&category=…` query string for GET /alerts (omits unset params). */
+export function alertQuery(params: AlertListParams): string {
+  const q = new URLSearchParams();
+  if (params.unread) q.set("unread", "true");
+  if (params.category) q.set("category", params.category);
+  if (params.severity) q.set("severity", params.severity);
+  if (params.limit !== undefined) q.set("limit", String(params.limit));
+  if (params.offset !== undefined) q.set("offset", String(params.offset));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
 
 /** Accepts either a bare message or `{ message, followups }`. */
 export function normalizePostMessage(raw: unknown): PostMessageResult {

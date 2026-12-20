@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useT } from "@/lib/i18n/locale-context";
-import { ALL_NAV_ITEMS } from "@/lib/nav";
+import { NAV_GROUPS, NAV_ITEMS } from "@/lib/nav";
 import { NAV_ICONS } from "./nav-icons";
 
 interface Command {
@@ -28,14 +28,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const inputRef = useRef<HTMLInputElement>(null);
 
   const commands = useMemo<Command[]>(() => {
-    const nav: Command[] = ALL_NAV_ITEMS.map((i) => {
+    const nav: Command[] = NAV_ITEMS.map((i) => {
+      const group = NAV_GROUPS.find((g) => g.items.some((gi) => gi.href === i.href));
       const label = t(i.labelKey);
       const description = t(i.descriptionKey);
       return {
         id: `nav:${i.href}`,
         label,
-        hint: i.href,
-        keywords: `${label} ${i.href} ${description}`.toLowerCase(),
+        hint: group ? t(group.labelKey) : "",
+        keywords: `${label} ${group ? t(group.labelKey) : ""} ${i.href} ${description}`.toLowerCase(),
         icon: NAV_ICONS[i.icon],
         run: () => router.push(i.href),
       };
@@ -54,7 +55,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       {
         id: "logout",
         label: t("common.signOut"),
-        hint: "session",
+        hint: "",
         keywords: "logout sign out deconnecter",
         icon: LogOut,
         run: () => void logout(),

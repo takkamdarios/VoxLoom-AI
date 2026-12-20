@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Literal
@@ -22,12 +24,15 @@ from app.providers import (
     live_adapter_available,
     missing_live_credentials,
 )
+from app.services.alerts import safe_emit_alert
 from app.tenancy import assert_role, workspace_from_header
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
 MUTATE_ROLES = {Role.owner, Role.admin, Role.editor}
 MOCK_ACCOUNT_REF = "mock:default"
+
+HEALTH_CATEGORIES = frozenset({"ok", "auth_failure", "timeout", "rate_limit", "network", "stale"})
 
 Simulation = Literal["failed", "needs_permission", "expired", "revoked"]
 
@@ -62,6 +67,9 @@ class ConnectionOut(BaseModel):
     live_usable: bool  # True only for a non-mock authorized_read_only / verified_write account
     qa_run_id: str | None
     has_token_ref: bool  # the token reference itself is never returned
+    last_health_ping_ms: int | None = None
+    last_health_checked_at: datetime | None = None
+    last_health_category: str | None = None
     created_at: datetime | None
     updated_at: datetime | None
 
@@ -72,6 +80,10 @@ class ConnectionActionOut(BaseModel):
     message: str
     transitions: list[str]
     connection: ConnectionOut
+    # Health ping (populated by POST /connections/{id}/test only)
+    ping_ms: int | None = None
+    checked_at: datetime | None = None
+    category: str | None = None  # ok | auth_failure | timeout | rate_limit | network | stale
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -97,6 +109,8 @@ def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> Con
         mode=MODE_MOCK if row.is_mock else MODE_LIVE,
         live_usable=(not row.is_mock) and row.status in LIVE_USABLE_STATUSES,
         qa_run_id=row.qa_run_id, has_token_ref=bool(row.encrypted_token_ref),
+        last_health_ping_ms=row.last_health_ping_ms, last_health_checked_at=_utc(row.last_health_checked_at),
+        last_health_category=row.last_health_category,
         created_at=_utc(row.created_at), updated_at=_utc(row.updated_at),
     )
 
@@ -132,6 +146,46 @@ def _action_out(workspace_id: uuid.UUID, row: ConnectionAccount, result: Adapter
     return ConnectionActionOut(
         ok=result.ok, mode=result.mode, message=result.message, transitions=list(result.transitions),
         connection=_to_out(workspace_id, spec, row),
+    )
+
+
+def _health_category(result: AdapterResult) -> str:
+    """Classify a health check. Adapters may report a precise category (e.g. timeout, rate_limit) via
+    ``metadata["health_category"]``; otherwise it is derived from the resulting status."""
+    hinted = (result.metadata or {}).get("health_category")
+    if hinted in HEALTH_CATEGORIES:
+        return hinted
+    if result.ok:
+        return "ok"
+    status = result.status
+    if status in (ConnectionStatus.revoked, ConnectionStatus.needs_permission):
+        return "auth_failure"
+    if status in (ConnectionStatus.expired, ConnectionStatus.disconnected, ConnectionStatus.connecting):
+        return "stale"
+    return "network"  # failed / unavailable: could not reach or complete the provider check
+
+
+def _emit_connection_alert(
+    db: Session, workspace_id: uuid.UUID, row: ConnectionAccount, *, event: str, ok: bool, message: str,
+    category: str | None = None,
+) -> None:
+    """Best-effort alert fan-out; never raises and never affects the API response."""
+    spec = PROVIDER_INDEX.get(row.provider_key.value)
+    name = spec.name if spec else row.provider_key.value
+    suffix = " (mock)" if row.is_mock else ""
+    if event == "connected":
+        severity, title = ("success", f"{name} connected{suffix}") if ok else ("error", f"{name} connection failed{suffix}")
+        fp_event = "connected" if ok else "connect_failed"
+    elif event == "disconnected":
+        severity, title, fp_event = "info", f"{name} disconnected{suffix}", "disconnected"
+    else:  # test
+        severity, title = "warning", f"{name} health check failed{suffix}"
+        fp_event = f"test_failed:{category}"
+    safe_emit_alert(
+        db, workspace_id=workspace_id, category="connection", severity=severity, title=title, body=message,
+        href="/connections", fingerprint=f"connection:{row.id}:{fp_event}", qa_run_id=row.qa_run_id,
+        metadata={"connection_id": str(row.id), "provider_key": row.provider_key.value, "event": event,
+                  "health_category": category},
     )
 
 
@@ -226,7 +280,9 @@ def connect(
     _apply(row, result, is_connect=True)
     db.commit()
     db.refresh(row)
-    return _action_out(workspace.id, row, result)
+    out = _action_out(workspace.id, row, result)
+    _emit_connection_alert(db, workspace.id, row, event="connected", ok=result.ok, message=result.message)
+    return out
 
 
 @router.post("/{connection_id}/test", response_model=ConnectionActionOut)
@@ -239,11 +295,24 @@ def test_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
+    started = time.perf_counter()
     result = get_adapter(row.provider_key.value).test(_snapshot(row), body.simulate if body else None)
+    ping_ms = max(0, math.ceil((time.perf_counter() - started) * 1000))
+    checked_at = datetime.now(UTC)
+    category = _health_category(result)
     _apply(row, result)
+    row.last_health_ping_ms = ping_ms
+    row.last_health_checked_at = checked_at
+    row.last_health_category = category
     db.commit()
     db.refresh(row)
-    return _action_out(workspace.id, row, result)
+    out = _action_out(workspace.id, row, result)
+    out.ping_ms, out.checked_at, out.category = ping_ms, checked_at, category
+    if category != "ok" and row.status not in (ConnectionStatus.disconnected, ConnectionStatus.connecting):
+        _emit_connection_alert(
+            db, workspace.id, row, event="test", ok=False, message=result.message, category=category
+        )
+    return out
 
 
 @router.post("/{connection_id}/refresh", response_model=ConnectionActionOut)
@@ -275,4 +344,6 @@ def disconnect_connection(
     _apply(row, result)
     db.commit()
     db.refresh(row)
-    return _action_out(workspace.id, row, result)
+    out = _action_out(workspace.id, row, result)
+    _emit_connection_alert(db, workspace.id, row, event="disconnected", ok=result.ok, message=result.message)
+    return out

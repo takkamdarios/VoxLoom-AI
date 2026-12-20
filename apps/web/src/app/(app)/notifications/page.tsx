@@ -1,16 +1,8 @@
-﻿import type { Metadata } from "next";
-import { PhasePage } from "@/components/ui/PhasePage";
+import type { Metadata } from "next";
+import { AlertsPanel } from "@/components/alerts/AlertsPanel";
 
 export const metadata: Metadata = { title: "Notifications" };
 
 export default function Page() {
-  return (
-    <PhasePage
-      href="/notifications"
-      planned={[
-    "In-app, email and WhatsApp delivery",
-    "Per-user notification preferences",
-      ]}
-    />
-  );
+  return <AlertsPanel />;
 }

@@ -446,7 +446,7 @@ def _migration_info() -> list[dict]:
 # A — Foundation, account and tenancy
 # ==============================================================================================================
 def test_A01_fresh_install_and_migration_integrity():
-    """[API-ONLY] Fresh interpreter imports app.main; alembic chain 0001..0004 is linear with one head; every ORM table/column and named unique constraint exists in the migrations; create_all builds a fresh DB. (Web build/lint/typecheck run separately — see QA_EVIDENCE.)"""
+    """[API-ONLY] Fresh interpreter imports app.main; alembic chain 0001..0005 is linear with one head; every ORM table/column and named unique constraint exists in the migrations; create_all builds a fresh DB. (Web build/lint/typecheck run separately — see QA_EVIDENCE.)"""
     proc = subprocess.run(
         [sys.executable, "-c", "import app.main; print('import-ok')"],
         cwd=API_ROOT, capture_output=True, text=True, timeout=120,
@@ -456,10 +456,10 @@ def test_A01_fresh_install_and_migration_integrity():
 
     infos = _migration_info()
     revs = {i["revision"]: i for i in infos}
-    assert list(revs) == ["0001", "0002", "0003", "0004"]
-    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003"]
+    assert list(revs) == ["0001", "0002", "0003", "0004", "0005"]
+    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004"]
     heads = set(revs) - {i["down"] for i in infos}
-    assert heads == {"0004"}
+    assert heads == {"0005"}
 
     in_migrations: dict[str, set[str]] = collections.defaultdict(set)
     for i in infos:
@@ -2101,9 +2101,9 @@ def test_L04_concurrent_load_and_resource_budgets(file_env):
 
 
 def test_L05_persistence_recovery_and_migration_rollback_plan(db_session, demo_user):
-    """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0004->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
+    """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0005->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
     infos = _migration_info()
-    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004"]
+    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005"]
     for i in infos:
         assert i["downgrade_ops"] > 0, f"{i['file']} has an empty downgrade"
         assert set(i["created"]) <= i["dropped_tables"], f"{i['file']}: downgrade leaves tables behind"
