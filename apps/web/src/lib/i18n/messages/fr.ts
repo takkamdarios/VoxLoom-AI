@@ -391,7 +391,7 @@ export const fr: MessageTree = {
   connections: {
     title: "Connexions",
     subtitle:
-      "Connexion en un clic pour les réseaux sociaux. Collez une clé API seulement pour les outils qui en ont besoin (OpenAI, Telegram, etc.).",
+      "Connectez chaque réseau séparément en un clic. Collez une clé API seulement pour les outils qui en ont besoin (OpenAI, etc.).",
     loading: "Chargement des connexions",
     group: {
       social: "Réseaux sociaux",
@@ -427,16 +427,9 @@ export const fr: MessageTree = {
     setupAdapterPending:
       "{provider} : la connexion live n’est pas encore disponible.",
     platformNotReady:
-      "Bientôt",
-    platformSectionPending:
-      "La connexion sociale nécessite d’activer une fois les apps plateforme de l’espace. Ensuite, les créateurs n’auront qu’à cliquer sur Connecter — aucune clé développeur.",
-    platformSetupCta: "Activer la connexion sociale",
-    platformSetupTitle: "Activer la connexion sociale",
-    platformSetupHelp:
-      "Collez une fois les identifiants des apps développeur TikTok / Meta / Google pour cet espace. Les influenceurs ne voient jamais ces champs — ils cliquent seulement sur Connecter.",
-    platformSetupProviderHint: "Identifiants pour {provider} (chiffrés pour cet espace).",
-    platformSetupSave: "Enregistrer et débloquer Connecter",
-    platformSetupSaved: "{provider} débloqué. Les créateurs peuvent se connecter.",
+      "Indisponible",
+    platformNotReadyDetail:
+      "{provider} n’est pas encore disponible à la connexion sur ce VoxLoom. Chaque réseau a son propre bouton Connecter — aucun secret développeur à saisir ici.",
     configure: "Ajouter une clé",
     configureTitle: "Ajouter une clé {provider}",
     configureHelp:

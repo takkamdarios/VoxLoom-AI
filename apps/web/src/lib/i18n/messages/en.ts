@@ -388,7 +388,7 @@ export const en = {
   connections: {
     title: "Connections",
     subtitle:
-      "One-click Connect for social accounts. Paste an API key only for tools that need one (OpenAI, Telegram, etc.).",
+      "Connect each network separately with one click. Paste an API key only for tools that need one (OpenAI, etc.).",
     loading: "Loading connections",
     group: {
       social: "Social",
@@ -424,16 +424,9 @@ export const en = {
     setupAdapterPending:
       "{provider}: live Connect is not available yet.",
     platformNotReady:
-      "Coming soon",
-    platformSectionPending:
-      "Social Connect needs the workspace platform apps enabled once. After that, creators only click Connect and sign in — no developer keys.",
-    platformSetupCta: "Enable social Connect",
-    platformSetupTitle: "Enable social Connect",
-    platformSetupHelp:
-      "Paste your TikTok / Meta / Google developer app credentials once for this workspace. Influencers never see these fields — they only click Connect.",
-    platformSetupProviderHint: "Credentials for {provider} (encrypted for this workspace).",
-    platformSetupSave: "Save & unlock Connect",
-    platformSetupSaved: "{provider} unlocked. Creators can Connect now.",
+      "Unavailable",
+    platformNotReadyDetail:
+      "{provider} isn’t available to connect on this VoxLoom yet. Each network uses its own Connect button — no developer secrets to enter here.",
     configure: "Add key",
     configureTitle: "Add {provider} key",
     configureHelp:

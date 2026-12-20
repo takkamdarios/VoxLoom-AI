@@ -23,7 +23,7 @@ The product UI offers **Connect** for the live path only. Simulated “mock conn
 | Provider | Live path | Credentials | Notes |
 |----------|-----------|-------------|--------|
 | TikTok | OAuth Login Kit v2 + PKCE | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Read-only: `user.info.basic`, `video.list` |
-| Instagram | Meta Facebook Login | `META_APP_ID`, `META_APP_SECRET` | Needs IG Business linked to a Page |
+| Instagram | Instagram Business Login | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (or `META_*`) | Creators sign in with Instagram; no Page required |
 | Facebook | Meta Facebook Login | `META_APP_ID`, `META_APP_SECRET` | Page insights read |
 | YouTube | Google OAuth + PKCE | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (or `YOUTUBE_*`) | Analytics + channel readonly |
 | OpenAI | API key verify | `OPENAI_API_KEY` | Models API probe |
@@ -35,22 +35,22 @@ The product UI offers **Connect** for the live path only. Simulated “mock conn
 | Email | SMTP login | `SMTP_HOST`, `SMTP_USERNAME`/`SMTP_USER`, `SMTP_PASSWORD` | Login verify |
 | In-app | Local | _(none)_ | Alerts center delivery |
 
-Without credentials → Connect is unavailable until configured in the UI (or via optional server env fallback).
+Without install-level OAuth apps → social **Connect** stays honest (“not available on this install”). Creators never paste Client Key / Secret.
 
 ## How Connections Center behaves
 
 **For creators / influencers (social):**  
 1. Open **Connections**.  
-2. Click **Connect** on TikTok / Instagram / Facebook / YouTube.  
-3. Sign in on the provider page and approve access.  
-No Client Key / App Secret — those belong to the VoxLoom install, not the creator.
+2. Click **Connect** on each network separately (TikTok, Instagram, Facebook, YouTube — each has its own OAuth flow).  
+3. Sign in on that provider and approve access.  
+No Client Key / App Secret in the product UI.
 
 **For API keys (OpenAI, Runway, …):**  
 1. Click **Add key**, paste the key (encrypted per workspace).  
 2. Connect verifies it.
 
-**For the person deploying VoxLoom:**  
-Register official Login Kit / Meta / Google apps once and put `TIKTOK_*`, `META_*`, `GOOGLE_*` in `services/api/.env` (or a secret store). After that, every creator only uses one-click Connect.
+**For the person deploying VoxLoom (outside the creator UI):**  
+Register official Login Kit / Meta / Google apps once and put `TIKTOK_*`, `INSTAGRAM_*` / `META_*`, `GOOGLE_*` in `services/api/.env` (or a secret store). After that, every creator only uses per-network Connect.
 
 **Test connection** runs a measured health ping when a real connection exists.
 

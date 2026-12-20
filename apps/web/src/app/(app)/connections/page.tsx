@@ -8,11 +8,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BeaconLoader } from "@/components/brand/BeaconLoader";
 import { ConfigureCredentialsModal } from "@/components/connections/ConfigureCredentialsModal";
 import { ConnectingBeacon } from "@/components/connections/ConnectingBeacon";
-import { PlatformAppsModal } from "@/components/connections/PlatformAppsModal";
 import { ProviderBrandIcon } from "@/components/connections/ProviderBrandIcon";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Badge, Card, ErrorState, PageHeader } from "@/components/ui/primitives";
-import { useAuth } from "@/lib/auth-context";
 import { ApiError, api } from "@/lib/api";
 import {
   hasConnectionRecord,
@@ -27,8 +25,6 @@ import { credentialFieldsFor, isOAuthOneClick, missingCredentialNames } from "@/
 import { externalProfileUrl } from "@/lib/provider-brand";
 import type { Connection, ConnectionAction } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
-
-const PLATFORM_SETUP_ROLES = new Set(["owner", "admin"]);
 
 const GROUPS = ["social", "intelligence", "media", "notifications"] as const;
 
@@ -55,9 +51,13 @@ function prettyCapability(cap: string): string {
   return cap.replace(/_/g, " ");
 }
 
-function blockedMessage(t: Translate, provider: string, err: ApiError): string {
+function blockedMessage(t: Translate, provider: string, err: ApiError, providerKey?: string): string {
   const d = err.detail;
   if (err.status === 503 && d && typeof d === "object" && (d as { code?: string }).code === "BLOCKED_EXTERNAL") {
+    // Social OAuth: never surface Client Key / env var names to creators.
+    if (providerKey && isOAuthOneClick(providerKey)) {
+      return t("connections.platformNotReadyDetail", { provider });
+    }
     const missing = (d as { missing_credentials?: unknown }).missing_credentials;
     const names = Array.isArray(missing) ? missing.map(String).join(", ") : "";
     const base = t("connections.blockedExternal", { provider });
@@ -87,7 +87,6 @@ export default function ConnectionsPage() {
 function ConnectionsPanel() {
   const t = useT();
   const { locale } = useLocale();
-  const { workspace } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
@@ -96,10 +95,6 @@ function ConnectionsPanel() {
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
   const [health, setHealth] = useState<Record<string, Health>>({});
-  const [platformOpen, setPlatformOpen] = useState(false);
-  const [platformBusy, setPlatformBusy] = useState(false);
-  const [platformError, setPlatformError] = useState<string | null>(null);
-  const canSetupPlatform = PLATFORM_SETUP_ROLES.has((workspace?.role ?? "").toLowerCase());
 
   const dateFmt = useMemo(
     () => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }),
@@ -176,7 +171,9 @@ function ConnectionsPanel() {
         }));
       } catch (err) {
         const text =
-          err instanceof ApiError ? blockedMessage(t, provider.name, err) : t("connections.requestFailed");
+          err instanceof ApiError
+            ? blockedMessage(t, provider.name, err, provider.provider_key)
+            : t("connections.requestFailed");
         setNotices((n) => ({ ...n, [key]: { tone: "error", text } }));
       } finally {
         setBusy(null);
@@ -202,7 +199,6 @@ function ConnectionsPanel() {
 
   // One card per provider: the API returns a virtual (id = null) row for never-connected catalog rows.
   const rows = data.map((c) => overrides[stateKey(c)] ?? overrides[`catalog:${c.provider_key}`] ?? c);
-  const socialRows = rows.filter((c) => c.group === "social" && isOAuthOneClick(c.provider_key));
 
   return (
     <>
@@ -213,15 +209,6 @@ function ConnectionsPanel() {
         {GROUPS.map((group) => {
           const items = rows.filter((c) => c.group === group);
           if (items.length === 0) return null;
-          const socialPending =
-            group === "social" &&
-            items.some(
-              (c) =>
-                !IN_PROGRESS_OR_ACTIVE.has(c.status) &&
-                !isMockAuthorized(c.status) &&
-                !c.live_connect_available &&
-                isOAuthOneClick(c.provider_key),
-            );
           return (
             <section key={group} aria-labelledby={`conn-${group}`}>
               <div className="mb-4 flex items-center gap-3">
@@ -231,26 +218,6 @@ function ConnectionsPanel() {
                 <span className="text-xs tabular-nums text-muted">{items.length}</span>
                 <span className="h-px flex-1 bg-border" aria-hidden="true" />
               </div>
-              {socialPending && (
-                <div
-                  className="mb-4 flex flex-col gap-3 rounded-xl border border-line bg-surface-2/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  role="status"
-                >
-                  <p className="text-sm text-muted">{t("connections.platformSectionPending")}</p>
-                  {canSetupPlatform && (
-                    <button
-                      type="button"
-                      className="vl-btn-primary shrink-0 !py-1.5 !text-xs"
-                      onClick={() => {
-                        setPlatformError(null);
-                        setPlatformOpen(true);
-                      }}
-                    >
-                      {t("connections.platformSetupCta")}
-                    </button>
-                  )}
-                </div>
-              )}
               <div className="grid auto-rows-fr gap-4 sm:grid-cols-2">
                 {items.map((c) => (
                   <ConnectionCard
@@ -270,38 +237,6 @@ function ConnectionsPanel() {
           );
         })}
       </div>
-
-      <PlatformAppsModal
-        open={platformOpen}
-        providers={socialRows}
-        busy={platformBusy}
-        error={platformError}
-        onClose={() => setPlatformOpen(false)}
-        onSave={async (providerKey, fields) => {
-          setPlatformBusy(true);
-          setPlatformError(null);
-          try {
-            const res = await api.connectionsSaveCredentials(providerKey, fields);
-            await reload();
-            setNotices((n) => ({
-              ...n,
-              [`catalog:${providerKey}`]: {
-                tone: "ok",
-                text: t("connections.platformSetupSaved", {
-                  provider: socialRows.find((c) => c.provider_key === providerKey)?.name ?? providerKey,
-                }),
-              },
-            }));
-            if (!res.live_connect_available && res.missing_credentials?.length) {
-              setPlatformError(t("connections.blockedMissing", { names: res.missing_credentials.join(", ") }));
-            }
-          } catch (err) {
-            setPlatformError(err instanceof ApiError ? err.message : t("connections.requestFailed"));
-          } finally {
-            setPlatformBusy(false);
-          }
-        }}
-      />
     </>
   );
 }
@@ -347,7 +282,9 @@ function ConnectionCard({
   const credFields = credentialFieldsFor(conn);
   const oauthOneClick = isOAuthOneClick(key);
   const needsConfigure = canConnect && !conn.live_connect_available && credFields.length > 0 && !oauthOneClick;
-  const platformPending = canConnect && !conn.live_connect_available && oauthOneClick;
+  // Each social network has its own Connect — no shared secret form.
+  const showSocialConnect = canConnect && oauthOneClick;
+  const showLiveConnect = canConnect && conn.live_connect_available && !oauthOneClick;
 
   const ping = health ?? (conn.last_health_ping_ms != null || conn.last_health_category
     ? {
@@ -386,9 +323,6 @@ function ConnectionCard({
               {conn.note && <p className="mt-1 text-sm text-muted">{conn.note}</p>}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              {platformPending && (
-                <Badge tone="neutral">{t("connections.platformNotReady")}</Badge>
-              )}
               {leftoverMock && (
                 <Badge tone="amber" className="uppercase">
                   <span title={t("connections.testOnlyHelp")}>{t("connections.legacyMock")}</span>
@@ -524,7 +458,7 @@ function ConnectionCard({
               {mine("disconnect") ? t("connections.working") : t("connections.removeLegacyMock")}
             </button>
           )}
-          {canConnect && conn.live_connect_available && (
+          {(showSocialConnect || (canConnect && conn.live_connect_available)) && (
             <button
               type="button"
               className="vl-btn-primary !py-1.5 !text-xs"
@@ -548,7 +482,7 @@ function ConnectionCard({
               {t("connections.configure")}
             </button>
           )}
-          {canConnect && conn.live_connect_available && credFields.length > 0 && (
+          {showLiveConnect && credFields.length > 0 && (
             <button
               type="button"
               className="vl-btn-ghost !py-1.5 !text-xs"
