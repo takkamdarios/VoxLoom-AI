@@ -1,132 +1,133 @@
 # Final release readiness report
 
 **Date:** 2026-12-20  
-**Commit (at report generation):** `f8eb658` + remediation slice (local working tree)  
-**Prompt:** `docs/VoxLoom_AI_Cursor_Complete_Remediation_and_Release_Prompt.md`
+**Base audit commit:** `d72b667ab82f23baa2988fdb89fadfe0de7d508a`  
+**Working tree:** remediation in progress (uncommitted unless noted)  
+**API contract version:** `2026-12-20`  
+**App version:** `0.2.0`
 
 ## Executive summary
 
-This remediation slice closed the highest-impact **AUD-01…AUD-10 / AUD-14** release blockers that were still open on the audited tree, added mandatory **PasswordField** reveal UX, replaced several CapabilityGate-only pages with honest empty workflow shells, wired overview filters into the API, and proved In-app live Connect end-to-end.
+This slice remediates infrastructure reliability, removes influencer developer-credential UX, introduces operator-level social OAuth + authorization attempts, renames War Room → **LoomCircle** with a real agent runtime path, adds overview custom/compare metrics, WhatsApp phone preferences, Ayrshare stubs, health/ready versioning, and worker task modules.
 
-**Full production release is not claimed.** TikTok Login Kit OAuth and OpenAI live Connect are implemented (need real credentials to verify end-to-end). Meta/YouTube adapters, Atlas/Judge graph execution, FFmpeg Studio, durable scheduler, and Playwright CI remain open or externally blocked. See gates below.
+**Full production release is not claimed.** Live social Connect still requires operator developer apps and provider approvals. Durable scheduler execution, Facebook Page picker UI, full analytics sync, comprehensive seeded QA (10 users / 500 messages), and Playwright CI remain open or external.
 
-## Implemented in this slice
+## Defects identified (vs `d72b667`)
 
-| Area | Evidence |
-|------|----------|
-| AUD-01 QA mock hooks gated | `services/qa_guards.py`; production rejects `mode=mock` / `simulate` / `qa_run_id` |
-| AUD-02 / AUD-08 execution policy | `services/execution_policy.py`; Guardian/analyst/mock/missing account denied for publish |
-| AUD-04 DM one agent | War Room create rejects empty/multi DM participants |
-| AUD-05 archive read-only | Posting to archived rooms → `409 ROOM_ARCHIVED` |
-| AUD-06 overview filters | `GET /overview?range=&platform=&compare=` filters tasks + connection summary |
-| AUD-07 analyst RBAC | War Room mutations require editor+ |
-| AUD-09 Unicode vocab offsets | `services/vocab.py` exact NFKC/casefold map; `ß test` → `test` at 2:6 |
-| AUD-10 connection UI keys | Connections page keys notices/overrides/health by account id |
-| AUD-14 whitespace | Empty/whitespace messages → 422 |
-| Password reveal | `PasswordField` on login, register, profile password/email |
-| Workflow shells | `/inbox`, `/approvals`, `/analytics`, `/calendar`, `/studio` honest empty states |
-| In-app live Connect | Existing `live_in_app.py` + round-trip tests |
-| AUD regressions | `tests/test_aud_regressions.py` |
+| Defect | Root cause | Correction |
+|--------|------------|------------|
+| Stale multi-port API / wrong proxy | Ghost listeners on 8010–8012; web pointed at wrong origin | `scripts/dev-down.ps1`, hardened `dev-up.ps1`, `PUBLIC_API_URL` aligned, ApiCompatGate |
+| “Not a member of this workspace” | Cookie session vs React/localStorage workspace desync | Clear membership on 403; hard nav after login; pass `workspaceId` on credential saves |
+| Influencer Client ID/Secret forms | Workspace vault treated as platform app store | Operator env-only for social; Networks page diagnostic-only |
+| Stuck `connecting` after cancel | Provisional connection without attempt lifecycle | Migration `0008` `oauth_authorization_attempts`; atomic consume; cancel/fail cleanup |
+| TikTok PKCE assumed for web | Desktop/mobile PKCE copied onto Login Kit Web | Web flow uses CSRF `state` only (official guide 2026-12-20) |
+| War Room mock-only product | Deterministic acks as default | `agent_runtime.py` live OpenAI path; honest AI_NOT_CONFIGURED when no key |
+| Military naming | War Room / Salle de guerre in UI | LoomCircle EN/FR; `/loomcircle` canonical; `/war-room` redirect + API alias |
+| Overview custom/compare no-ops | Filters accepted but ignored | Real bounds + `prior_open_tasks` / period fields |
+| WhatsApp BYOK for influencers | User asked for Business tokens | Operator sender env; user phone + consent via `/notifications/preferences` |
+| No readiness / contract version | `/health` only | `/health` version fields + `/ready` Postgres/Redis; web contract gate |
+| Worker README-only | No `app.tasks` | Celery tasks stubs for agent + scheduled actions |
 
-## Audit ledger (AUD-01…AUD-18)
+## Files changed (high level)
 
-| ID | Status after slice | Notes |
-|----|--------------------|-------|
-| AUD-01 | **FIXED** (local) | Production/staging reject mock hooks; test/dev allow |
-| AUD-02 | **FIXED** (local) | Guardian denied publish via policy service |
-| AUD-03 | **PARTIAL** | Only `in_app` live adapter; social still 501/503 |
-| AUD-04 | **FIXED** | Exactly one DM agent |
-| AUD-05 | **FIXED** | Archive mutations blocked |
-| AUD-06 | **PARTIAL** | Server accepts filters; demo baseline still fixed; no export/charts DB yet |
-| AUD-07 | **FIXED** | Analyst cannot create rooms |
-| AUD-08 | **FIXED** | Mock/missing account + external writes gate on publish |
-| AUD-09 | **FIXED** | Unicode offset map |
-| AUD-10 | **FIXED** (UI) | Account-id keyed state |
-| AUD-11 | **PARTIAL** | Client allowlist only; no server canonical URL field |
-| AUD-12 | **PARTIAL** | Permissions CAS exists; brand still bump-without-expected |
-| AUD-13 | **PARTIAL** | Sequence/idempotency present; SSE still short-lived |
-| AUD-14 | **PARTIAL** | Whitespace fixed; read cursors still hardcoded 0 |
-| AUD-15 | **OPEN** | QA verifier still narrow; partner mutation risk |
-| AUD-16 | **PARTIAL** | Alerts exist; no unique fingerprint constraint |
-| AUD-17 | **PARTIAL** | 5 workflows shelled; 9 gates remain; no dirty-tab guard |
-| AUD-18 | **OPEN** | CI SQLite; no Playwright/Postgres CI green proof this run |
+- **Infra:** `main.py`, `config.py`, `schemas.py`, `scripts/dev-up.ps1`, `scripts/dev-down.ps1`, `ApiCompatGate`, `api-contract.ts`
+- **Social:** `connections.py`, `oauth.py`, `oauth_flow.py`, `live_tiktok.py`, `provider_creds.py`, `live_ayrshare.py`, `0008_*.py`, Connections + Networks UI, `docs/SOCIAL_INTEGRATIONS.md`
+- **LoomCircle:** `war_room.py` router dual-mount, `agent_runtime.py`, `/loomcircle` page, i18n, nav, API client
+- **Metrics / notifications:** `metrics.py`, `0009_*.py`, `notifications.py`, OverviewDashboard filters
+- **Worker:** `app/worker.py`, `app/tasks/*`
+- **Tests:** oauth attempts, agent runtime, overview filters, notification prefs, matrix/contract updates
 
-## Test results (commands after fixes)
+## Test counts (this run)
 
-```text
-# Targeted AUD + permissions + connections
-cd services/api
-python -m pytest tests/test_aud_regressions.py tests/test_vocab.py tests/test_permissions.py tests/test_connections.py -q
-→ 40 passed
+| Suite | Result |
+|-------|--------|
+| API full `pytest -q` | **258 passed**, 72 skipped, 0 failed (~108s) |
+| Web `vitest run` | **76 passed** (14 files) |
+| Migrations | Head `0009` applied on local Postgres |
 
-# Full API suite (final after F10 + UI-contract fixes)
-python -m pytest -q
-→ 189 passed, 73 skipped, 0 failed (~78s)
+Do not treat skipped `BLOCKED_EXTERNAL` / `NOT_IMPLEMENTED` matrix rows as green live proof.
 
-# Web
-cd apps/web
-pnpm exec vitest run
-→ 66 passed (12 files)
-```
+## Live integration verification
 
-### Browser smoke (manual / agent)
+| Integration | Status |
+|-------------|--------|
+| In-app notifications Connect | Verified previously (live) |
+| TikTok / Instagram / Facebook / YouTube | Code path ready; **blocked** until operator apps + HTTPS callbacks + provider approvals |
+| Ayrshare | Stub only; no paid calls unless `AYRSHARE_ENABLED=true` + key |
+| OpenAI LoomCircle replies | Runs when `OPENAI_API_KEY` or workspace BYOK present |
+| WhatsApp send | Gated; preferences API only in this slice |
 
-- Login `owner@example.com` → Overview shows **In-app = Verified (write)** after live Connect  
-- Connections → TikTok Connect → honest FR/EN block listing missing `TIKTOK_*` credentials; with keys → OAuth redirect  
-- Connections → OpenAI Connect → verifies `OPENAI_API_KEY` when set  
- 
-- No mock Connect button in product UI  
+## External prerequisites (operator)
 
-## Isolated QA seed / cleanup
+1. Register TikTok Login Kit Web app; HTTPS redirect; set `TIKTOK_CLIENT_KEY` / `SECRET`.
+2. Instagram Login app + dedicated `INSTAGRAM_*` + redirect (do not reuse Facebook callback).
+3. Facebook Login + Page permissions; dedicated `META_*` redirect; implement Page picker before auto-connect.
+4. Google OAuth web client + YouTube Data/Analytics APIs; test users; `GOOGLE_*` / `YOUTUBE_*`.
+5. Optional Ayrshare Business plan — do not enable without authorization.
+6. WhatsApp Business Cloud API sender env for delivery; influencers only add phone + consent.
 
-Scripts remain: `pnpm qa:seed`, `pnpm qa:purge`, `pnpm qa:verify-clean` with `--confirm-test-environment`.  
-This remediation run used API TestClient fixtures (in-memory SQLite) for AUD regressions; disposable Postgres QA seed was not required to prove the AUD unit/API gates. When using Postgres QA:
+Exact docs: `docs/SOCIAL_INTEGRATIONS.md`.
+
+## Seeded-data cleanup
+
+Not executed in this slice (no full 10-user / 500-message seed run). Existing scripts remain:
 
 ```powershell
-pnpm qa:seed -- --run-id rem_2026_12_20 --confirm-test-environment
-# …tests…
-pnpm qa:purge -- --run-id rem_2026_12_20 --confirm-test-environment
+pnpm qa:seed -- --run-id rem_YYYY_MM_DD --confirm-test-environment
+pnpm qa:purge -- --run-id rem_YYYY_MM_DD --confirm-test-environment
 pnpm qa:verify-clean
 ```
 
-Preserve: 35 agents, migrations, owner accounts, non-QA workspaces.
+Preserve 35 agents, migrations, owner accounts, non-QA workspaces.
 
-## Remaining CapabilityGate routes (honest, not fake-live)
+## Exact startup commands (Windows)
 
-`/agents/builder`, `/automations`, `/audit`, `/intelligence/*`, `/privacy`, `/quality`, `/strategy` — still gated until real workflows ship.
+```powershell
+# Infra
+pnpm compose:up
+cd services/api
+.\.venv\Scripts\python.exe -m alembic upgrade head
 
-## External blockers (exact user actions)
+# Clean ports + start API+web (preferred)
+cd ../..
+powershell -File scripts\dev-down.ps1
+powershell -File scripts\dev-up.ps1
 
-| Blocker | User action required |
-|---------|----------------------|
-| TikTok / Meta / YouTube / Google OAuth apps | Create developer apps; put secrets in local `.env` only |
-| SMTP for email change | Configure `SMTP_*` |
-| OpenAI / Runway paid keys | Supply keys + budget; still need live adapters |
-| MinIO / FFmpeg | Fix registry pull; install FFmpeg path |
-| GitHub Actions workflow scope | Token with `workflow` permission for CI push |
-| Playwright | Install browsers; add e2e job |
+# Health
+curl http://127.0.0.1:8010/health
+curl http://127.0.0.1:8010/ready
+# Web: http://localhost:3010
+# Login: owner@example.com / owner-change-me
+```
 
-## Release grades
+Optional worker (requires Redis):
 
-| Gate | Result |
-|------|--------|
-| Local essential screens with honest behavior | **PARTIAL PASS** — core + shelled empties; not all 24 fully backend-backed |
-| Password reveal on sensitive forms | **PASS** |
-| 35 agents distinct graph execution | **FAIL** — registry + mock acks only |
-| Postgres migrate + worker + media | **PARTIAL** — migrate ok locally; worker/media incomplete |
-| Full unit/API/browser/CI green | **PARTIAL** — API/vitest strong; Playwright/CI incomplete |
-| QA fixtures purged | **N/A this run** (TestClient) / scripts ready |
-| Live production | **NOT CLAIMED** |
+```powershell
+cd services/api
+.\.venv\Scripts\celery.exe -A app.worker.celery_app worker -Q ai,delivery,media -l info
+```
 
-## Next sequential slices (prompt §12)
+## Remaining open (honest)
 
-1. Brand CAS + read cursors + alert unique constraints (AUD-11/12/14/16)  
-2. Atlas/Sentinel/Judge deterministic graph + agent contract suite  
-3. ~~First social read adapter (TikTok) behind real OAuth when credentials exist~~ (code complete; sandbox proof still needed)  
- 
-4. Studio FFmpeg worker + calendar outbox  
-5. Playwright matrix + Postgres CI  
+- Facebook multi-Page selection UI + pagination UX
+- Provider-specific analytics sync DB model (followers/views/reach) — overview still uses task counts + connection summary, not invented zeros
+- Full LoomCircle supervisor graph (revision cycles, GDPR/Judge gates end-to-end)
+- Durable job store + scheduler recovery proofs
+- Password recovery, full GDPR export/delete workflows
+- Playwright E2E + Postgres CI green proof
+- Comprehensive seed (3 workspaces, 10 users, 15 rooms, 500 messages) + purge evidence
+- Live sandbox proof per network (30 scenarios) once credentials exist
 
----
+## Definition of Done status
 
-*Internal engineering labels only. No subjective “100% ready” claim.*
+| Criterion | Status |
+|-----------|--------|
+| Frontend ↔ correct API | Improved (compat gate + dev-up) |
+| Migrations applied | `0008`, `0009` on local Postgres |
+| No influencer Client Secret forms for social | **Done** |
+| No military UI naming | **Done** (LoomCircle) |
+| Real LoomCircle AI path | **Done** when key present; honest unavailable otherwise |
+| No false Connected | Preserved / strengthened via attempts |
+| Live social verified | **Not claimed** |
+| Seed cleanup evidence | **Not yet** |
+| Full green matrix + Playwright | **Not yet** |

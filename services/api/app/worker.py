@@ -1,4 +1,4 @@
-"""Celery app stub — queues reserved for Phase 2+."""
+"""Celery worker entry — queues for LoomCircle, media, delivery, and scheduled actions."""
 
 from celery import Celery
 
@@ -10,10 +10,13 @@ celery_app = Celery(
     "voxloom",
     broker=settings.redis_url,
     backend=settings.redis_url,
+    include=["app.tasks.agent_jobs", "app.tasks.scheduled_actions"],
 )
 celery_app.conf.update(
     task_default_queue="ai",
     task_routes={
+        "app.tasks.agent_jobs.*": {"queue": "ai"},
+        "app.tasks.scheduled_actions.*": {"queue": "delivery"},
         "app.tasks.ai.*": {"queue": "ai"},
         "app.tasks.media.*": {"queue": "media"},
         "app.tasks.delivery.*": {"queue": "delivery"},

@@ -6,7 +6,7 @@ import { safeNext } from "./safe-next";
 import { formatReplacements, parseList, parseReplacements } from "./text-lists";
 
 const NAV_ROUTES = [
-  "/overview", "/war-room", "/agents", "/approvals", "/analytics", "/connections", "/brand", "/permissions", "/settings",
+  "/overview", "/loomcircle", "/agents", "/approvals", "/analytics", "/connections", "/brand", "/permissions", "/settings",
 ];
 
 const DEEP_LINK_ROUTES = [
@@ -46,7 +46,7 @@ describe("navigation", () => {
 
   it("never shows phase numbers or roadmap wording in customer-facing copy", () => {
     const banned = /\bP[2-6]\b|\bphase\b|roadmap|coming soon/i;
-    const gated = ALL_ROUTES.filter((i) => i.id !== "overview" && i.id !== "profile" && !["war-room", "agents", "brand", "connections", "settings"].includes(i.id));
+    const gated = ALL_ROUTES.filter((i) => i.id !== "overview" && i.id !== "profile" && !["loomcircle", "agents", "brand", "connections", "settings"].includes(i.id));
     for (const locale of ["en", "fr"] as const) {
       for (const item of ALL_ROUTES) {
         expect(translate(locale, item.labelKey)).not.toMatch(banned);

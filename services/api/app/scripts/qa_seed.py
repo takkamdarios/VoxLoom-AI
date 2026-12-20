@@ -189,7 +189,7 @@ def seed_qa(db, run_id: str) -> dict:
     # Conversations: 15+ rooms
     convs: list[Conversation] = []
     room_specs = [
-        ("War Room Main", ConversationKind.war_room, []),
+        ("LoomCircle Main", ConversationKind.war_room, []),
         ("Atlas DM", ConversationKind.agent_dm, ["atlas"]),
         ("Radar DM", ConversationKind.agent_dm, ["radar"]),
         ("Campaign Launch", ConversationKind.project, ["spark", "draft", "caption"]),
@@ -213,7 +213,7 @@ def seed_qa(db, run_id: str) -> dict:
             title=f"TEST {title}",
             created_by_user_id=owner0.id,
             participant_agent_keys=agents,
-            pinned=title.startswith("War Room"),
+            pinned=title.startswith("LoomCircle"),
             status="active",
             qa_run_id=run_id,
         )

@@ -2,7 +2,6 @@
 
 import { Loader } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { api } from "@/lib/api";
@@ -10,7 +9,6 @@ import { useLocale, useT } from "@/lib/i18n/locale-context";
 import { resolveWorkspaceId, setStoredWorkspaceId } from "@/lib/workspace-storage";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const t = useT();
   const { locale } = useLocale();
   const [displayName, setDisplayName] = useState("");
@@ -48,8 +46,8 @@ export default function RegisterPage() {
       // A brand-new account starts in its own (non-demo) workspace.
       setStoredWorkspaceId(null);
       resolveWorkspaceId(me.workspaces);
-      router.replace("/overview");
-      router.refresh();
+      // Hard navigation so AuthProvider remounts against the new session cookie.
+      window.location.assign("/overview");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
       setBusy(false);

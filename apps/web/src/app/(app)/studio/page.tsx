@@ -13,8 +13,8 @@ export default function StudioPage() {
       emptyBody={t("workflow.studioEmptyBody")}
       primaryHref="/brand"
       primaryLabel={t("nav.brand")}
-      secondaryHref="/war-room"
-      secondaryLabel={t("nav.warRoom")}
+      secondaryHref="/loomcircle"
+      secondaryLabel={t("nav.loomCircle")}
     />
   );
 }

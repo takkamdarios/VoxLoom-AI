@@ -13,7 +13,7 @@ def _login(client, demo_user):
     return {"X-Workspace-Id": str(demo_user["workspace"].id)}
 
 
-def test_war_room_persists_mention_ack(client, demo_user):
+def test_loomcircle_persists_mention_reply(client, demo_user):
     headers = _login(client, demo_user)
     created = client.post(
         "/war-room/conversations", json={"title": "Briefing", "kind": "war_room"}, headers=headers
@@ -33,8 +33,10 @@ def test_war_room_persists_mention_ack(client, demo_user):
     assert len(body["followups"]) == 1
     assert body["followups"][0]["author_type"] == "agent"
     assert body["followups"][0]["author_agent_key"] == "radar"
-    assert body["followups"][0]["task_event"]["mode"] == "deterministic_mock"
-    assert body["followups"][0]["task_event"]["label"] == "TEST SIMULATION"
+    assert body["followups"][0]["task_event"]["mode"] == "live"
+    assert body["followups"][0]["event_kind"] == "agent_reply"
+    assert body["followups"][0]["body"].startswith("Stub model reply")
+    assert "label" not in body["followups"][0]["task_event"]
 
     messages = client.get(f"/war-room/conversations/{conv_id}/messages", headers=headers)
     assert messages.status_code == 200

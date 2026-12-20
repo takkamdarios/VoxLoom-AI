@@ -1,4 +1,8 @@
-"""War Room collaboration helpers — sequence allocation, mention validation, mock orchestration."""
+"""LoomCircle collaboration helpers — sequence allocation, mention validation, simulation fallback.
+
+Real agent execution lives in `app.services.agent_runtime`; the deterministic ack builders here are only
+used when AGENT_RUNTIME_MODE=simulation (explicitly labelled TEST SIMULATION).
+"""
 
 from __future__ import annotations
 
@@ -118,7 +122,7 @@ def create_agent_ack_task(
         status=TaskStatus.queued,
         runtime_status=AgentRuntimeStatus.idle,
         payload={
-            "source": "war_room_mention",
+            "source": "loomcircle_mention",
             "mode": "deterministic_mock",
             "request": human_body,
         },
@@ -197,7 +201,7 @@ def build_system_rejection(
         workspace_id=workspace_id,
         conversation_id=conversation_id,
         author_type=MessageAuthorType.system,
-        author_display_name="VoxLoom System",
+        author_display_name="LoomCircle System",
         body=body,
         sequence=sequence,
         mentions=[],
@@ -207,8 +211,7 @@ def build_system_rejection(
             "type": "mention_rejected",
             "event_kind": "mention_rejected",
             "status": "failed",
-            "mode": "deterministic_mock",
-            "label": "TEST SIMULATION",
+            "mode": "validation",
             "unknown_mentions": unknown,
             "disabled_mentions": disabled,
         },

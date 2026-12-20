@@ -24,7 +24,8 @@ from app.agents.registry import AGENTS
 from app.db import Base, get_db
 from app.main import app
 from app.models.agent import AgentDefinition
-from app.models.oauth import ConnectionSecret, OAuthState  # noqa: F401 — register metadata
+from app.models.oauth import ConnectionSecret, OAuthAuthorizationAttempt, OAuthState  # noqa: F401 — register metadata
+from app.models.notification_preference import NotificationChannelPreference  # noqa: F401
 from app.models.provider_credential import WorkspaceProviderCredential  # noqa: F401
 from app.models.user import Membership, Role, User, Workspace
 from app.security import hash_password
@@ -42,6 +43,36 @@ _test_engine = create_engine(
 )
 app_db.engine = _test_engine
 app_db.SessionLocal = sessionmaker(bind=_test_engine, autocommit=False, autoflush=False)
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "real_agent_runtime: run the real agent_runtime (no stubbed OpenAI) for this test/module"
+    )
+
+
+@pytest.fixture(autouse=True)
+def _stub_agent_runtime(request, monkeypatch):
+    """Never hit the real OpenAI API from tests; default to a deterministic stub model.
+
+    Tests marked `real_agent_runtime` get the untouched runtime with no key in the environment
+    (they patch `_chat_completion` themselves).
+    """
+    from app.services import agent_runtime
+
+    monkeypatch.delenv("AGENT_RUNTIME_MODE", raising=False)
+    if request.node.get_closest_marker("real_agent_runtime"):
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        return
+    cfg = agent_runtime.OpenAIConfig(api_key="sk-test-stub", model="stub-model", source="env")
+
+    def fake_completion(config, messages, *, timeout_seconds):
+        # Never echo user content (prompt-injection tests assert nothing leaks back verbatim).
+        reply = f"Stub model reply ({len(messages)} context messages)."
+        return {"model": config.model, "choices": [{"message": {"content": reply}}]}
+
+    monkeypatch.setattr(agent_runtime, "resolve_openai_config", lambda db, workspace_id: cfg)
+    monkeypatch.setattr(agent_runtime, "_chat_completion", fake_completion)
 
 
 @pytest.fixture()

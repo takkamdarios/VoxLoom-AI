@@ -1,6 +1,6 @@
 export type NavIcon =
   | "overview"
-  | "war-room"
+  | "loomcircle"
   | "agents"
   | "builder"
   | "trends"
@@ -57,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: "nav.group.workspace",
     icon: "workspace",
     items: [
-      { id: "war-room", href: "/war-room", labelKey: "nav.warRoom", descriptionKey: "nav.warRoomDesc", icon: "war-room" },
+      { id: "loomcircle", href: "/loomcircle", labelKey: "nav.loomCircle", descriptionKey: "nav.loomCircleDesc", icon: "loomcircle" },
       { id: "agents", href: "/agents", labelKey: "nav.agents", descriptionKey: "nav.agentsDesc", icon: "agents" },
     ],
   },

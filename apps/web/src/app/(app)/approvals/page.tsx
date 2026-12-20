@@ -11,8 +11,8 @@ export default function ApprovalsPage() {
       description={t("nav.approvalsDesc")}
       emptyTitle={t("workflow.approvalsEmptyTitle")}
       emptyBody={t("workflow.approvalsEmptyBody")}
-      primaryHref="/war-room"
-      primaryLabel={t("nav.warRoom")}
+      primaryHref="/loomcircle"
+      primaryLabel={t("nav.loomCircle")}
       secondaryHref="/permissions"
       secondaryLabel={t("nav.permissions")}
     />

@@ -40,10 +40,12 @@ export function OverviewDashboard() {
     (ws, signal) =>
       api.overview(ws, signal, {
         range: filters.range,
+        from: filters.from,
+        to: filters.to,
         platforms: filters.platforms,
         compare: filters.compare,
       }),
-    [filters.range, filters.platforms.join(","), filters.compare],
+    [filters.range, filters.from, filters.to, filters.platforms.join(","), filters.compare],
   )
   const panelKey = (id: string) => `voxloom_dash_${workspace?.id ?? "anon"}_${id}`;
 
@@ -84,7 +86,16 @@ export function OverviewDashboard() {
           }
           tone="violet"
         />
-        <Stat label={t("overview.openTasks")} value={data.open_tasks} hint={t("overview.openTasksHint")} tone="cyan" />
+        <Stat
+          label={t("overview.openTasks")}
+          value={data.open_tasks}
+          hint={
+            filters.compare && data.prior_open_tasks != null
+              ? t("overview.openTasksCompare", { prior: data.prior_open_tasks })
+              : t("overview.openTasksHint")
+          }
+          tone="cyan"
+        />
         <Stat label={t("overview.yourRole")} value={<span className="capitalize">{ws.role ?? t("common.member")}</span>} />
         <Stat
           label={t("overview.connectedPlatforms")}
@@ -189,8 +200,8 @@ export function OverviewDashboard() {
           <p className="text-sm text-muted">
             {data.open_tasks > 0 ? t("overview.openTasksHint") : t("overview.noOpenTasks")}
           </p>
-          <Link href="/war-room" className="mt-3 inline-flex text-sm font-semibold text-cyan hover:underline">
-            {t("nav.warRoom")}
+          <Link href="/loomcircle" className="mt-3 inline-flex text-sm font-semibold text-cyan hover:underline">
+            {t("nav.loomCircle")}
           </Link>
         </CollapsiblePanel>
       </div>
@@ -207,7 +218,7 @@ function FilterBar({
   onChange: (patch: Partial<OverviewFilters>) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
-  const ranges: OverviewRange[] = ["today", "7d", "30d", "90d"];
+  const ranges: OverviewRange[] = ["today", "7d", "30d", "90d", "custom"];
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-surface/40 p-3">
       <span className="text-xs font-semibold uppercase tracking-wider text-muted">{t("overview.filters")}</span>
@@ -225,6 +236,28 @@ function FilterBar({
           </button>
         ))}
       </div>
+      {filters.range === "custom" && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <label className="flex items-center gap-1">
+            <span>{t("overview.from")}</span>
+            <input
+              type="date"
+              value={filters.from ?? ""}
+              onChange={(e) => onChange({ from: e.target.value || null })}
+              className="rounded border border-border bg-bg px-2 py-1 text-fg"
+            />
+          </label>
+          <label className="flex items-center gap-1">
+            <span>{t("overview.to")}</span>
+            <input
+              type="date"
+              value={filters.to ?? ""}
+              onChange={(e) => onChange({ to: e.target.value || null })}
+              className="rounded border border-border bg-bg px-2 py-1 text-fg"
+            />
+          </label>
+        </div>
+      )}
       <div className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
       <div className="flex flex-wrap gap-1">
         {PLATFORM_OPTIONS.map((p) => {
@@ -257,6 +290,8 @@ function FilterBar({
         {t("overview.comparePrior")}
       </label>
       {(filters.range !== DEFAULT_OVERVIEW_FILTERS.range ||
+        filters.from ||
+        filters.to ||
         filters.platforms.length > 0 ||
         filters.compare) && (
         <button

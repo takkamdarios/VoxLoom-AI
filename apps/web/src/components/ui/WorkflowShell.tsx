@@ -17,7 +17,7 @@ type Props = {
 
 /**
  * Honest empty workflow shell for routes that used to be CapabilityGate-only.
- * No fake live data — clear next actions into working surfaces (Connections, War Room, …).
+ * No fake live data — clear next actions into working surfaces (Connections, LoomCircle, …).
  */
 export function WorkflowShell({
   title,
@@ -26,7 +26,7 @@ export function WorkflowShell({
   emptyBody,
   primaryHref = "/connections",
   primaryLabel,
-  secondaryHref = "/war-room",
+  secondaryHref = "/loomcircle",
   secondaryLabel,
 }: Props) {
   const t = useT();
@@ -42,7 +42,7 @@ export function WorkflowShell({
           </Link>
           {secondaryHref && (
             <Link href={secondaryHref} className="vl-btn-ghost">
-              {secondaryLabel ?? t("nav.warRoom")}
+              {secondaryLabel ?? t("nav.loomCircle")}
             </Link>
           )}
         </div>

@@ -101,7 +101,6 @@ export default function ConnectionsPage() {
 function ConnectionsPanel() {
   const t = useT();
   const { locale } = useLocale();
-  const { workspace } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
@@ -110,8 +109,6 @@ function ConnectionsPanel() {
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
   const [health, setHealth] = useState<Record<string, Health>>({});
-  const canSetupNetworks = ["owner", "admin"].includes((workspace?.role ?? "").toLowerCase());
-
   const dateFmt = useMemo(
     () => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }),
     [locale],
@@ -245,7 +242,6 @@ function ConnectionsPanel() {
                     busy={busy}
                     notice={notices[c.id ?? `catalog:${c.provider_key}`]}
                     health={health[c.id ?? `catalog:${c.provider_key}`]}
-                    canSetupNetworks={canSetupNetworks}
                     onAction={run}
                     onAfter={reload}
                   />
@@ -266,7 +262,6 @@ function ConnectionCard({
   busy,
   notice,
   health,
-  canSetupNetworks,
   onAction,
   onAfter,
 }: {
@@ -276,10 +271,10 @@ function ConnectionCard({
   busy: string | null;
   notice?: Notice;
   health?: Health;
-  canSetupNetworks: boolean;
   onAction: (provider: Connection, action: string, fn: () => Promise<ConnectionAction>) => Promise<void>;
   onAfter: () => void | Promise<unknown>;
 }) {
+  const { workspaceId } = useAuth();
   const [configureOpen, setConfigureOpen] = useState(false);
   const [credBusy, setCredBusy] = useState(false);
   const [credError, setCredError] = useState<string | null>(null);
@@ -342,6 +337,14 @@ function ConnectionCard({
             <div className="min-w-0">
               <h3 className="font-semibold leading-tight">{conn.name}</h3>
               {conn.note && <p className="mt-1 text-sm text-muted">{conn.note}</p>}
+              {key === "whatsapp" && (
+                <div className="mt-2 space-y-1.5">
+                  <p className="text-sm text-muted">{t("connections.whatsappInfluencerHelp")}</p>
+                  <Link href="/notifications" className="text-xs font-semibold text-cyan hover:underline">
+                    {t("connections.whatsappNotificationsLink")}
+                  </Link>
+                </div>
+              )}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
               {leftoverMock && (
@@ -498,11 +501,9 @@ function ConnectionCard({
               <p className="text-xs text-muted" role="status">
                 {t("connections.platformNotReadyDetail", { provider: conn.name })}
               </p>
-              {canSetupNetworks && (
-                <Link href="/settings/networks" className="vl-btn-ghost !py-1.5 !text-xs">
-                  {t("connections.platformSetupLink")}
-                </Link>
-              )}
+              <Link href="/notifications" className="vl-btn-ghost !py-1.5 !text-xs">
+                {t("connections.platformNotifyLink")}
+              </Link>
             </div>
           )}
           {needsConfigure && (
@@ -578,7 +579,7 @@ function ConnectionCard({
           setCredBusy(true);
           setCredError(null);
           try {
-            const res = await api.connectionsSaveCredentials(key, fields);
+            const res = await api.connectionsSaveCredentials(key, fields, workspaceId ?? undefined);
             setConfigureOpen(false);
             await onAfter();
             if (res.live_connect_available) {

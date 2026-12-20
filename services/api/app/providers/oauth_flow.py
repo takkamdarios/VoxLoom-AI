@@ -13,8 +13,10 @@ OAUTH_PROVIDERS = frozenset({"tiktok", "instagram", "facebook", "youtube"})
 def pkce_mode_for(provider_key: str) -> PkceMode:
     if provider_key == "youtube":
         return "b64url_s256"
+    # TikTok Login Kit Web uses CSRF `state` only (no PKCE in the official web guide).
+    # Verified 2026-12-20 against https://developers.tiktok.com/doc/login-kit-web
     if provider_key == "tiktok":
-        return "hex_s256"
+        return "none"
     return "none"  # Meta / Instagram web server flows
 
 
@@ -23,7 +25,10 @@ def build_authorize_url(
 ) -> str:
     if provider_key == "tiktok":
         return live_tiktok.build_authorize_url(
-            redirect_uri=redirect_uri, state=state, code_challenge=code_challenge, scopes=scopes
+            redirect_uri=redirect_uri,
+            state=state,
+            code_challenge=code_challenge or None,
+            scopes=scopes,
         )
     if provider_key == "instagram":
         return live_meta.build_instagram_authorize_url(
@@ -44,7 +49,9 @@ def exchange_code(
     provider_key: str, *, code: str, redirect_uri: str, code_verifier: str
 ) -> dict[str, Any]:
     if provider_key == "tiktok":
-        return live_tiktok.exchange_code(code=code, redirect_uri=redirect_uri, code_verifier=code_verifier)
+        return live_tiktok.exchange_code(
+            code=code, redirect_uri=redirect_uri, code_verifier=code_verifier or None
+        )
     if provider_key == "instagram":
         return live_meta.exchange_instagram_code(code=code, redirect_uri=redirect_uri)
     if provider_key == "facebook":

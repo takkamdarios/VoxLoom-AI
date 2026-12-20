@@ -5,7 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { AuthLocaleBridge } from "@/lib/i18n/locale-context";
 import { api, ApiError } from "./api";
 import type { Me, User, Workspace } from "./types";
-import { resolveWorkspaceId, setStoredWorkspaceId } from "./workspace-storage";
+import {
+  resolveWorkspaceId,
+  setStoredWorkspaceId,
+  WORKSPACE_MEMBERSHIP_LOST_EVENT,
+} from "./workspace-storage";
 
 type Status = "loading" | "authenticated" | "error";
 
@@ -57,10 +61,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => ctrl.abort();
   }, [router, nonce]);
 
-  const setWorkspaceId = useCallback((id: string) => {
-    setStoredWorkspaceId(id);
-    setWsId(id);
-  }, []);
+  // Cookie/session can change (re-login, HMR, another tab) while React still holds the old user.
+  useEffect(() => {
+    const syncFromServer = () => {
+      if (document.visibilityState === "hidden") return;
+      api
+        .me()
+        .then((data) => {
+          setMe(data);
+          setWsId((current) => {
+            if (current && data.workspaces.some((w) => w.id === current)) {
+              setStoredWorkspaceId(current);
+              return current;
+            }
+            return resolveWorkspaceId(data.workspaces);
+          });
+          setStatus("authenticated");
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof ApiError && err.status === 401) {
+            setStoredWorkspaceId(null);
+            router.replace("/login");
+          }
+        });
+    };
+
+    const onMembershipLost = () => setNonce((n) => n + 1);
+    window.addEventListener("focus", syncFromServer);
+    document.addEventListener("visibilitychange", syncFromServer);
+    window.addEventListener(WORKSPACE_MEMBERSHIP_LOST_EVENT, onMembershipLost);
+    return () => {
+      window.removeEventListener("focus", syncFromServer);
+      document.removeEventListener("visibilitychange", syncFromServer);
+      window.removeEventListener(WORKSPACE_MEMBERSHIP_LOST_EVENT, onMembershipLost);
+    };
+  }, [router]);
+
+  const setWorkspaceId = useCallback(
+    (id: string) => {
+      const allowed = (me?.workspaces ?? []).some((w) => w.id === id);
+      if (!allowed) return;
+      setStoredWorkspaceId(id);
+      setWsId(id);
+    },
+    [me?.workspaces],
+  );
 
   const logout = useCallback(async () => {
     try {

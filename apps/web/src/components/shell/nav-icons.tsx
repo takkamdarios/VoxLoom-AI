@@ -20,7 +20,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Swords,
   TrendingUp,
   UserRound,
   Users,
@@ -32,7 +31,7 @@ import type { NavGroupIcon, NavIcon } from "@/lib/nav";
 
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   overview: LayoutDashboard,
-  "war-room": Swords,
+  loomcircle: Sparkles,
   agents: Bot,
   builder: Wrench,
   trends: TrendingUp,

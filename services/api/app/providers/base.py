@@ -95,7 +95,8 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
     ProviderSpec("ffmpeg", "FFmpeg", "media", ("transcode", "clip"), ("FFMPEG_PATH",), "Local FFmpeg binary on the server."),
     # Notifications
     ProviderSpec("whatsapp", "WhatsApp", "notifications", ("message_send",),
-                 ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"), "WhatsApp Business sender."),
+                 ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"),
+                 "Operator-configured WhatsApp Business sender; add your phone under Notifications."),
     ProviderSpec("email", "Email", "notifications", ("message_send",),
                  ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"), "SMTP for outbound email."),
     ProviderSpec("in_app", "In-app", "notifications", ("message_send",), (), "Delivered in Alerts when events fire."),

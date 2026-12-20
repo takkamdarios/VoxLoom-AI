@@ -15,6 +15,7 @@ from app.providers.registry import (
     get_live_adapter,
     get_spec,
     live_adapter_available,
+    live_connect_ready,
     missing_live_credentials,
 )
 
@@ -33,5 +34,6 @@ __all__ = [
     "get_live_adapter",
     "get_spec",
     "live_adapter_available",
+    "live_connect_ready",
     "missing_live_credentials",
 ]

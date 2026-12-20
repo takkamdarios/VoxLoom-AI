@@ -12,6 +12,21 @@ describe("overview filters", () => {
     });
   });
 
+  it("round-trips custom range dates", () => {
+    const q = serializeOverviewFilters({
+      range: "custom",
+      from: "2025-06-01",
+      to: "2025-06-15",
+      platforms: [],
+      compare: false,
+    });
+    expect(parseOverviewFilters(q)).toMatchObject({
+      range: "custom",
+      from: "2025-06-01",
+      to: "2025-06-15",
+    });
+  });
+
   it("round-trips platforms and compare", () => {
     const q = serializeOverviewFilters({
       range: "7d",

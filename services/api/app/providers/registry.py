@@ -81,4 +81,18 @@ def missing_live_credentials(provider_key: str, resolved: dict[str, str] | None 
 
 
 def live_adapter_available(provider_key: str) -> bool:
+    """A live adapter exists in the registry. Says nothing about credentials — see ``live_connect_ready``."""
     return provider_key in _LIVE_ADAPTERS
+
+
+def live_connect_ready(provider_key: str, resolved: dict[str, str] | None = None) -> bool:
+    """Adapter registered AND credentials present.
+
+    Social OAuth providers (TikTok / Instagram / Facebook / YouTube) read OPERATOR env vars only
+    (TIKTOK_CLIENT_KEY/SECRET, INSTAGRAM_APP_ID/SECRET or META_APP_ID/SECRET, GOOGLE_* or YOUTUBE_*).
+    """
+    if not live_adapter_available(provider_key):
+        return False
+    if provider_creds.is_operator_provider(provider_key):
+        return provider_creds.operator_credentials_configured(provider_key)
+    return not missing_live_credentials(provider_key, resolved=resolved)

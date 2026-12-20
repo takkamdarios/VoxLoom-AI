@@ -15,18 +15,21 @@ from app.db import get_db
 from app.models.conversation import Conversation, ConversationKind, Message, MessageAuthorType
 from app.models.user import Role, User
 from app.security import get_current_user
+from app.services import agent_runtime
 from app.services.war_room import (
     allocate_sequences,
-    build_ack_message,
     build_system_rejection,
-    create_agent_ack_task,
     extract_mentions,
     resolve_agents,
     touch_conversation,
 )
 from app.tenancy import assert_role, workspace_from_header
 
+# LoomCircle (formerly "War Room"). Handlers are defined once on `core` and mounted twice:
+# `/loomcircle/*` is canonical, `/war-room/*` stays as a compatibility alias (see bottom of file).
+core = APIRouter()
 router = APIRouter(prefix="/war-room", tags=["war-room"])
+loomcircle_router = APIRouter(prefix="/loomcircle", tags=["loomcircle"])
 
 # Analysts may read; collaboration mutations require editor+ (AUD-07).
 WAR_ROOM_MUTATE_ROLES = {Role.owner, Role.admin, Role.editor, Role.moderator}
@@ -146,7 +149,7 @@ def _get_conversation(db: Session, conversation_id: uuid.UUID, workspace_id: uui
     return conv
 
 
-@router.get("/conversations", response_model=list[ConversationOut])
+@core.get("/conversations", response_model=list[ConversationOut])
 def list_conversations(db: Session = Depends(get_db), ctx=Depends(workspace_from_header)):
     workspace, _ = ctx
     rows = (
@@ -158,7 +161,7 @@ def list_conversations(db: Session = Depends(get_db), ctx=Depends(workspace_from
     return [_conversation_out(db, row) for row in rows]
 
 
-@router.post("/conversations", response_model=ConversationOut)
+@core.post("/conversations", response_model=ConversationOut)
 def create_conversation(
     payload: ConversationCreate,
     db: Session = Depends(get_db),
@@ -228,7 +231,7 @@ def create_conversation(
     return _conversation_out(db, row)
 
 
-@router.patch("/conversations/{conversation_id}", response_model=ConversationOut)
+@core.patch("/conversations/{conversation_id}", response_model=ConversationOut)
 def patch_conversation(
     conversation_id: uuid.UUID,
     payload: ConversationPatch,
@@ -261,7 +264,7 @@ def patch_conversation(
     return _conversation_out(db, conv)
 
 
-@router.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])
+@core.get("/conversations/{conversation_id}/messages", response_model=list[MessageOut])
 def list_messages(
     conversation_id: uuid.UUID,
     db: Session = Depends(get_db),
@@ -285,7 +288,7 @@ def list_messages(
     return [_message_out(m) for m in rows]
 
 
-@router.post("/conversations/{conversation_id}/messages", response_model=PostMessageResult)
+@core.post("/conversations/{conversation_id}/messages", response_model=PostMessageResult)
 def post_message(
     conversation_id: uuid.UUID,
     payload: MessageCreate,
@@ -345,9 +348,13 @@ def post_message(
         keys = list(conv.participant_agent_keys or [])
         valid, unknown, disabled = resolve_agents(db, keys)
 
+    # Decide how mentioned agents will actually run *before* allocating sequences:
+    # live model -> one reply per agent; not configured -> a single honest system notice.
+    exec_mode, exec_cfg = agent_runtime.resolve_execution(db, workspace.id) if valid else (None, None)
+
     need_followups = 0
     if valid:
-        need_followups = len(valid)
+        need_followups = 1 if exec_mode == agent_runtime.MODE_UNAVAILABLE else len(valid)
     elif unknown or disabled:
         need_followups = 1
 
@@ -373,25 +380,21 @@ def post_message(
 
     followups: list[Message] = []
     if valid:
-        for agent, seq in zip(valid, follow_seqs, strict=True):
-            task = create_agent_ack_task(
+        # v1: synchronous execution inside the request (streaming/queueing can replace this later).
+        followups.extend(
+            agent_runtime.execute_agent_turn(
                 db,
+                mode=exec_mode,
+                config=exec_cfg,
                 workspace_id=workspace.id,
                 conversation_id=conversation_id,
-                agent=agent,
-                human_body=payload.body,
-            )
-            ack = build_ack_message(
-                workspace_id=workspace.id,
-                conversation_id=conversation_id,
-                agent=agent,
-                sequence=seq,
-                task=task,
+                agents=valid,
+                sequences=follow_seqs,
+                human_body=body,
                 unknown=unknown,
                 disabled=disabled,
             )
-            db.add(ack)
-            followups.append(ack)
+        )
     elif unknown or disabled:
         rej = build_system_rejection(
             workspace_id=workspace.id,
@@ -413,7 +416,7 @@ def post_message(
     return PostMessageResult(message=_message_out(human), followups=[_message_out(m) for m in followups])
 
 
-@router.get("/conversations/{conversation_id}/events")
+@core.get("/conversations/{conversation_id}/events")
 async def conversation_events(
     conversation_id: uuid.UUID,
     db: Session = Depends(get_db),
@@ -454,3 +457,8 @@ async def conversation_events(
         yield f"event: reconnect\ndata: {json.dumps({'after_sequence': last})}\n\n"
 
     return StreamingResponse(event_gen(), media_type="text/event-stream")
+
+
+# Mount the same handlers under both prefixes (declared last so every route above is registered).
+router.include_router(core)
+loomcircle_router.include_router(core)

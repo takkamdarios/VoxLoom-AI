@@ -210,7 +210,10 @@ def test_live_without_credentials_is_blocked_external(client, auth, db_session):
     detail = res.json()["detail"]
     assert detail["code"] == "BLOCKED_EXTERNAL"
     assert detail["provider_key"] == "tiktok"
-    assert "TIKTOK_CLIENT_KEY" in detail["missing_credentials"]
+    # Social app credentials are operator-level: creators get a reason code, never env var names.
+    assert detail["reason_code"] == "operator_config_required"
+    assert detail["missing_credentials"] == []
+    assert "TIKTOK_CLIENT" not in detail["message"]
     assert db_session.query(ConnectionAccount).count() == 0  # nothing created, nothing claimed
 
 

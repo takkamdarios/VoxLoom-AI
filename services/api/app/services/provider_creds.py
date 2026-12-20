@@ -1,7 +1,17 @@
-"""Workspace-scoped provider credentials + request-local resolution (UI over env)."""
+"""Provider credential resolution.
+
+Two tiers (see docs/SOCIAL_INTEGRATIONS.md):
+
+* **Operator tier** — TikTok / Instagram / Facebook / YouTube OAuth app credentials. These belong to the
+  deployment operator and come from process env / a secret manager ONLY. The workspace vault is never
+  read or written for them, and no product UI collects them.
+* **BYOK tier** — OpenAI, Runway, SMTP, … keys a workspace may store (encrypted) from Connections.
+"""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import uuid
 from contextlib import contextmanager
@@ -11,6 +21,7 @@ from typing import Any, Iterator
 
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models.provider_credential import WorkspaceProviderCredential
 from app.providers.base import PROVIDER_INDEX
 from app.services import token_vault
@@ -27,6 +38,16 @@ _ENV_ALIASES: dict[str, tuple[str, ...]] = {
     "SMTP_USERNAME": ("SMTP_USER",),
 }
 
+# Reason codes surfaced by the API (never env var names for creators).
+REASON_OPERATOR_CONFIG_REQUIRED = "operator_config_required"
+REASON_USER_CONFIG_REQUIRED = "user_config_required"
+REASON_ADAPTER_NOT_IMPLEMENTED = "adapter_not_implemented"
+
+AVAILABILITY_AVAILABLE = "available"
+AVAILABILITY_OPERATOR_CONFIG_REQUIRED = "operator_configuration_required"
+AVAILABILITY_USER_CONFIG_REQUIRED = "user_configuration_required"
+AVAILABILITY_ADAPTER_UNAVAILABLE = "adapter_unavailable"
+
 
 @dataclass(frozen=True)
 class CredField:
@@ -36,7 +57,8 @@ class CredField:
     placeholder: str = ""
 
 
-# Influencer-facing Configure fields only (BYOK). Social cards stay Connect-only.
+# Creator-facing Configure fields (BYOK) only. Social cards are Connect-only; their app credentials
+# are operator-level (env / secret manager) and intentionally have NO UI schema anywhere.
 PROVIDER_FIELDS: dict[str, tuple[CredField, ...]] = {
     "tiktok": (),
     "instagram": (),
@@ -47,10 +69,7 @@ PROVIDER_FIELDS: dict[str, tuple[CredField, ...]] = {
     "local_ai": (CredField("LOCAL_AI_BASE_URL", "Base URL", secret=False, placeholder="http://127.0.0.1:11434"),),
     "runway": (CredField("RUNWAY_API_KEY", "API Key", secret=True),),
     "ffmpeg": (CredField("FFMPEG_PATH", "FFmpeg path", secret=False, placeholder="ffmpeg"),),
-    "whatsapp": (
-        CredField("WHATSAPP_ACCESS_TOKEN", "Access token", secret=True),
-        CredField("WHATSAPP_PHONE_NUMBER_ID", "Phone number ID", secret=False),
-    ),
+    "whatsapp": (),
     "email": (
         CredField("SMTP_HOST", "SMTP host", secret=False),
         CredField("SMTP_USERNAME", "Username", secret=False),
@@ -60,42 +79,22 @@ PROVIDER_FIELDS: dict[str, tuple[CredField, ...]] = {
     "in_app": (),
 }
 
-# Workspace owner/admin: paste VoxLoom's platform OAuth app once so creators only click Connect.
-PLATFORM_OAUTH_FIELDS: dict[str, tuple[CredField, ...]] = {
-    "tiktok": (
-        CredField("TIKTOK_CLIENT_KEY", "TikTok Client Key", secret=False, placeholder="From TikTok for Developers"),
-        CredField("TIKTOK_CLIENT_SECRET", "TikTok Client Secret", secret=True),
-    ),
-    "instagram": (
-        CredField("INSTAGRAM_APP_ID", "Instagram App ID", secret=False, placeholder="Meta → Instagram → Business login"),
-        CredField("INSTAGRAM_APP_SECRET", "Instagram App Secret", secret=True),
-    ),
-    "facebook": (
-        CredField("META_APP_ID", "Meta App ID", secret=False, placeholder="developers.facebook.com"),
-        CredField("META_APP_SECRET", "Meta App Secret", secret=True),
-    ),
-    "youtube": (
-        CredField("GOOGLE_CLIENT_ID", "Google Client ID", secret=False, placeholder="Google Cloud → OAuth client"),
-        CredField("GOOGLE_CLIENT_SECRET", "Google Client Secret", secret=True),
-    ),
-}
-
-# Social Login Kit / Meta / Google client apps — creators never fill these; owners may via Platform setup.
+# Social OAuth client apps — operator env / secret manager only.
 OAUTH_PLATFORM_PROVIDERS = frozenset({"tiktok", "instagram", "facebook", "youtube"})
+# Operator env only — creators configure delivery via notification preferences (phone), not BYOK tokens.
+OPERATOR_ENV_PROVIDERS = OAUTH_PLATFORM_PROVIDERS | frozenset({"whatsapp"})
+
+
+def is_operator_provider(provider_key: str) -> bool:
+    """True when the provider's app credentials are operator-level (env only, never workspace-scoped)."""
+    return provider_key in OPERATOR_ENV_PROVIDERS
 
 
 def field_schema(provider_key: str) -> list[dict[str, Any]]:
-    """Influencer-facing schema only (empty for social OAuth)."""
+    """Creator-facing schema only (empty for social OAuth)."""
     return [
         {"key": f.key, "label": f.label, "secret": f.secret, "placeholder": f.placeholder}
         for f in PROVIDER_FIELDS.get(provider_key, ())
-    ]
-
-
-def platform_oauth_schema(provider_key: str) -> list[dict[str, Any]]:
-    return [
-        {"key": f.key, "label": f.label, "secret": f.secret, "placeholder": f.placeholder}
-        for f in PLATFORM_OAUTH_FIELDS.get(provider_key, ())
     ]
 
 
@@ -118,7 +117,7 @@ def _env_value(name: str) -> str:
 
 
 def get_cred(name: str) -> str:
-    """Resolve a credential: request workspace bag first, then process env."""
+    """Resolve a credential: request-bound bag first, then process env."""
     bag = _active.get()
     if bag:
         value = (bag.get(name) or "").strip()
@@ -140,7 +139,40 @@ def bind_credentials(creds: dict[str, str] | None) -> Iterator[None]:
         _active.reset(token)
 
 
+def operator_env_credentials(provider_key: str) -> dict[str, str]:
+    """Operator-level credentials for a provider, read from process env only (aliases honoured)."""
+    out: dict[str, str] = {}
+    for key in required_keys(provider_key):
+        value = _env_value(key)
+        if value:
+            out[key] = value
+    return out
+
+
+def operator_missing_credentials(provider_key: str) -> list[str]:
+    """Env var names still unset for the operator (diagnostics only — never shown to creators)."""
+    return [k for k in required_keys(provider_key) if not _env_value(k)]
+
+
+def operator_credentials_configured(provider_key: str) -> bool:
+    return bool(required_keys(provider_key)) and not operator_missing_credentials(provider_key)
+
+
+def credential_config_version(provider_key: str) -> str:
+    """Stable, non-reversible fingerprint of the operator app credentials in force.
+
+    Stored on each authorization attempt so a callback that arrives after the operator rotated the
+    app key/secret is rejected instead of being exchanged with different credentials.
+    """
+    material = "|".join(f"{k}={_env_value(k)}" for k in sorted(required_keys(provider_key)))
+    key = get_settings().auth_secret.encode("utf-8")
+    digest = hmac.new(key, f"{provider_key}|{material}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return digest[:32]
+
+
 def load_workspace_secrets(db: Session, workspace_id: uuid.UUID, provider_key: str) -> dict[str, str]:
+    if is_operator_provider(provider_key):
+        return {}  # operator-only: legacy workspace-vault rows are ignored
     row = (
         db.query(WorkspaceProviderCredential)
         .filter(
@@ -156,23 +188,25 @@ def load_workspace_secrets(db: Session, workspace_id: uuid.UUID, provider_key: s
 
 
 def resolve_credentials(db: Session, workspace_id: uuid.UUID, provider_key: str) -> dict[str, str]:
-    """Workspace UI secrets override env for the same keys."""
+    """Operator providers: env only. BYOK providers: workspace UI secrets override env for the same keys."""
     merged: dict[str, str] = {}
     for key in required_keys(provider_key):
         env_val = _env_value(key)
         if env_val:
             merged[key] = env_val
+    if is_operator_provider(provider_key):
+        # Materialize alias targets so INSTAGRAM_* is visible when only META_* is set (and vice versa).
+        for canonical, aliases in _ENV_ALIASES.items():
+            if (merged.get(canonical) or "").strip():
+                continue
+            for alias in aliases:
+                alt = (merged.get(alias) or "").strip()
+                if alt:
+                    merged[canonical] = alt
+                    break
+        return merged
     workspace = load_workspace_secrets(db, workspace_id, provider_key)
-    # Instagram Business Login can reuse a Meta app saved under Facebook when IG-specific keys are empty.
-    if provider_key == "instagram":
-        fb = load_workspace_secrets(db, workspace_id, "facebook")
-        for k, v in fb.items():
-            workspace.setdefault(k, v)
     merged.update(workspace)
-    # Also keep optional extras (e.g. SMTP_PORT) from workspace bag.
-    for k, v in workspace.items():
-        merged[k] = v
-    # Materialize alias targets so missing_live_credentials sees INSTAGRAM_* when only META_* exists.
     for canonical, aliases in _ENV_ALIASES.items():
         if (merged.get(canonical) or "").strip():
             continue
@@ -185,6 +219,8 @@ def resolve_credentials(db: Session, workspace_id: uuid.UUID, provider_key: str)
 
 
 def missing_credentials(db: Session, workspace_id: uuid.UUID, provider_key: str) -> list[str]:
+    if is_operator_provider(provider_key):
+        return operator_missing_credentials(provider_key)
     resolved = resolve_credentials(db, workspace_id, provider_key)
     missing: list[str] = []
     for key in required_keys(provider_key):
@@ -207,16 +243,13 @@ def save_credentials(
     workspace_id: uuid.UUID,
     provider_key: str,
     fields: dict[str, str],
-    *,
-    allow_platform_oauth: bool = False,
 ) -> WorkspaceProviderCredential:
-    if allow_platform_oauth and provider_key in PLATFORM_OAUTH_FIELDS:
-        allowed = {f.key for f in PLATFORM_OAUTH_FIELDS[provider_key]}
-    else:
-        allowed = {f.key for f in PROVIDER_FIELDS.get(provider_key, ())}
-        if not allowed and provider_key != "in_app":
-            # Fall back to live_env names if schema omitted
-            allowed = set(required_keys(provider_key))
+    if is_operator_provider(provider_key):
+        raise ValueError("operator_config_only")
+    allowed = {f.key for f in PROVIDER_FIELDS.get(provider_key, ())}
+    if not allowed and provider_key != "in_app":
+        # Fall back to live_env names if schema omitted
+        allowed = set(required_keys(provider_key))
     cleaned: dict[str, str] = {}
     for key, value in fields.items():
         if key not in allowed:
@@ -263,15 +296,17 @@ def clear_credentials(db: Session, workspace_id: uuid.UUID, provider_key: str) -
 
 
 def configured_field_keys(db: Session, workspace_id: uuid.UUID, provider_key: str) -> list[str]:
-    row = (
-        db.query(WorkspaceProviderCredential)
-        .filter(
-            WorkspaceProviderCredential.workspace_id == workspace_id,
-            WorkspaceProviderCredential.provider_key == provider_key,
+    keys: list[str] = []
+    if not is_operator_provider(provider_key):
+        row = (
+            db.query(WorkspaceProviderCredential)
+            .filter(
+                WorkspaceProviderCredential.workspace_id == workspace_id,
+                WorkspaceProviderCredential.provider_key == provider_key,
+            )
+            .first()
         )
-        .first()
-    )
-    keys = list(row.field_keys or []) if row else []
+        keys = list(row.field_keys or []) if row else []
     # Env-only configuration still counts as present for honesty flags.
     for key in required_keys(provider_key):
         if _env_value(key) and key not in keys:

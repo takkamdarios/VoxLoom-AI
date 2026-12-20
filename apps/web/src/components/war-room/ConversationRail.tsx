@@ -32,10 +32,10 @@ interface Props {
 }
 
 const SECTIONS: Array<{ id: RailSection; labelKey: string; Icon: typeof Users }> = [
-  { id: "team", labelKey: "warRoom.rail.teamRooms", Icon: Users },
-  { id: "dm", labelKey: "warRoom.rail.directMessages", Icon: Bot },
-  { id: "project", labelKey: "warRoom.rail.projects", Icon: FolderKanban },
-  { id: "archived", labelKey: "warRoom.rail.archived", Icon: Archive },
+  { id: "team", labelKey: "loomCircle.rail.teamRooms", Icon: Users },
+  { id: "dm", labelKey: "loomCircle.rail.directMessages", Icon: Bot },
+  { id: "project", labelKey: "loomCircle.rail.projects", Icon: FolderKanban },
+  { id: "archived", labelKey: "loomCircle.rail.archived", Icon: Archive },
 ];
 
 export function ConversationRail({
@@ -99,8 +99,8 @@ export function ConversationRail({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("warRoom.rail.search")}
-            aria-label={t("warRoom.rail.searchLabel")}
+            placeholder={t("loomCircle.rail.search")}
+            aria-label={t("loomCircle.rail.searchLabel")}
             className="vl-input !rounded-lg !py-2 !pl-9"
           />
         </div>
@@ -110,28 +110,28 @@ export function ConversationRail({
           className="vl-btn-primary shrink-0 !px-3 !py-2"
           aria-haspopup="dialog"
         >
-          <Plus size={15} aria-hidden="true" /> {t("warRoom.rail.newRoom")}
+          <Plus size={15} aria-hidden="true" /> {t("loomCircle.rail.newRoom")}
         </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {loading ? (
           <div className="flex justify-center py-10">
-            <BeaconLoader label={t("warRoom.loading")} size={32} />
+            <BeaconLoader label={t("loomCircle.loading")} size={32} />
           </div>
         ) : error ? (
           <div className="flex flex-col items-center gap-2 px-3 py-8 text-center" role="alert">
             <TriangleAlert size={20} className="text-danger" aria-hidden="true" />
-            <p className="text-sm font-medium text-fg">{t("warRoom.rail.loadFailed")}</p>
+            <p className="text-sm font-medium text-fg">{t("loomCircle.rail.loadFailed")}</p>
             <p className="break-words text-xs text-muted">{error}</p>
             <button type="button" className="vl-btn-ghost !py-1.5" onClick={onRetry}>
               {t("common.retry")}
             </button>
           </div>
         ) : conversations.length === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-muted">{t("warRoom.emptyConversations")}</p>
+          <p className="px-3 py-8 text-center text-sm text-muted">{t("loomCircle.emptyConversations")}</p>
         ) : total === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-muted">{t("warRoom.rail.noResults")}</p>
+          <p className="px-3 py-8 text-center text-sm text-muted">{t("loomCircle.rail.noResults")}</p>
         ) : (
           SECTIONS.map(({ id, labelKey, Icon }) => {
             const items = grouped[id];
@@ -208,7 +208,7 @@ function RailItem({
   const state = roomState(c);
   const stateTone = state === "blocked" ? "danger" : state === "active" ? "emerald" : "neutral";
   const Icon = c.kind === "agent_dm" ? Bot : c.kind === "project" || c.project_key ? FolderKanban : MessageSquare;
-  const preview = c.last_message_preview?.trim() || (c.message_count === 0 ? t("warRoom.rail.noPreview") : t("warRoom.messages", { count: c.message_count }));
+  const preview = c.last_message_preview?.trim() || (c.message_count === 0 ? t("loomCircle.rail.noPreview") : t("loomCircle.messages", { count: c.message_count }));
 
   return (
     <li className="group relative">
@@ -236,7 +236,7 @@ function RailItem({
             {unread > 0 && (
               <span
                 className="rounded-full bg-cyan px-1.5 text-[10px] font-bold leading-4 text-bg"
-                aria-label={t("warRoom.rail.unread", { count: unread })}
+                aria-label={t("loomCircle.rail.unread", { count: unread })}
               >
                 {unread > 99 ? "99+" : unread}
               </span>
@@ -244,7 +244,7 @@ function RailItem({
           </span>
           <span className={clsx("mt-0.5 block truncate text-xs", unread > 0 ? "text-fg/80" : "text-muted")}>{preview}</span>
           <Badge tone={stateTone} className="mt-1 !px-1.5 !py-0 !text-[10px]">
-            {t(`warRoom.rail.state${state[0].toUpperCase()}${state.slice(1)}`)}
+            {t(`loomCircle.rail.state${state[0].toUpperCase()}${state.slice(1)}`)}
           </Badge>
         </span>
       </button>
@@ -252,8 +252,8 @@ function RailItem({
         type="button"
         onClick={onTogglePin}
         aria-pressed={pinned}
-        aria-label={pinned ? t("warRoom.rail.unpin") : t("warRoom.rail.pin")}
-        title={pinned ? t("warRoom.rail.unpin") : t("warRoom.rail.pin")}
+        aria-label={pinned ? t("loomCircle.rail.unpin") : t("loomCircle.rail.pin")}
+        title={pinned ? t("loomCircle.rail.unpin") : t("loomCircle.rail.pin")}
         className={clsx(
           "absolute right-1.5 top-2 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg focus-visible:opacity-100",
           pinned ? "text-cyan opacity-100" : "opacity-0 group-hover:opacity-100 max-md:opacity-100",
@@ -319,7 +319,7 @@ function CreateRoomDialog({
         await onCreate({ kind: "agent_dm", title: agent?.name ?? agentKey ?? "", agentKey: agentKey ?? undefined });
       }
     } catch (error) {
-      setErr(error instanceof Error && error.message ? error.message : t("warRoom.rail.createFailed"));
+      setErr(error instanceof Error && error.message ? error.message : t("loomCircle.rail.createFailed"));
       setBusy(false);
     }
   }
@@ -330,13 +330,13 @@ function CreateRoomDialog({
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={t("warRoom.rail.createTitle")}
+        aria-label={t("loomCircle.rail.createTitle")}
         onSubmit={submit}
         className="vl-card relative w-full max-w-md bg-surface p-5 shadow-xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-semibold text-fg">{t("warRoom.rail.createTitle")}</h3>
-          <button type="button" onClick={onClose} aria-label={t("warRoom.rail.close")} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg">
+          <h3 className="text-base font-semibold text-fg">{t("loomCircle.rail.createTitle")}</h3>
+          <button type="button" onClick={onClose} aria-label={t("loomCircle.rail.close")} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -354,7 +354,7 @@ function CreateRoomDialog({
                 mode === m ? "bg-cyan/15 text-cyan" : "text-muted hover:text-fg",
               )}
             >
-              {m === "war_room" ? t("warRoom.rail.createTeam") : t("warRoom.rail.createDm")}
+              {m === "war_room" ? t("loomCircle.rail.createTeam") : t("loomCircle.rail.createDm")}
             </button>
           ))}
         </div>
@@ -362,14 +362,14 @@ function CreateRoomDialog({
         {mode === "war_room" ? (
           <div>
             <label className="vl-label" htmlFor="wr-room-name">
-              {t("warRoom.rail.roomName")}
+              {t("loomCircle.rail.roomName")}
             </label>
             <input
               id="wr-room-name"
               ref={inputRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("warRoom.rail.roomNamePlaceholder")}
+              placeholder={t("loomCircle.rail.roomNamePlaceholder")}
               maxLength={120}
               className="vl-input"
             />
@@ -377,20 +377,20 @@ function CreateRoomDialog({
         ) : (
           <div>
             <label className="vl-label" htmlFor="wr-agent-filter">
-              {t("warRoom.rail.chooseAgent")}
+              {t("loomCircle.rail.chooseAgent")}
             </label>
             <input
               id="wr-agent-filter"
               ref={inputRef}
               value={agentFilter}
               onChange={(e) => setAgentFilter(e.target.value)}
-              placeholder={t("warRoom.rail.search")}
+              placeholder={t("loomCircle.rail.search")}
               className="vl-input mb-2"
             />
-            <div role="listbox" aria-label={t("warRoom.rail.chooseAgent")} className="max-h-52 overflow-y-auto rounded-xl border">
+            <div role="listbox" aria-label={t("loomCircle.rail.chooseAgent")} className="max-h-52 overflow-y-auto rounded-xl border">
               {shownAgents.length === 0 ? (
                 <p className="px-3 py-3 text-xs text-muted">
-                  {agentsLoading ? t("warRoom.composer.mentionLoading") : agentsFailed ? t("warRoom.rail.agentsFailed") : t("warRoom.rail.noAgents")}
+                  {agentsLoading ? t("loomCircle.composer.mentionLoading") : agentsFailed ? t("loomCircle.rail.agentsFailed") : t("loomCircle.rail.noAgents")}
                 </p>
               ) : (
                 shownAgents.map((a) => (
@@ -430,7 +430,7 @@ function CreateRoomDialog({
             {t("common.cancel")}
           </button>
           <button type="submit" className="vl-btn-primary" disabled={!canSubmit || busy}>
-            {busy ? t("warRoom.rail.creating") : t("warRoom.rail.create")}
+            {busy ? t("loomCircle.rail.creating") : t("loomCircle.rail.create")}
           </button>
         </div>
       </form>

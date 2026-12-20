@@ -36,10 +36,10 @@ export function MentionAutocomplete({ id, options, activeIndex, loading, unavail
     >
       {options.length === 0 ? (
         <p className="px-3 py-2.5 text-xs text-muted" role="status">
-          {loading ? t("warRoom.composer.mentionLoading") : unavailable ? t("warRoom.composer.mentionUnavailable") : t("warRoom.composer.mentionNone")}
+          {loading ? t("loomCircle.composer.mentionLoading") : unavailable ? t("loomCircle.composer.mentionUnavailable") : t("loomCircle.composer.mentionNone")}
         </p>
       ) : (
-        <ul id={id} role="listbox" aria-label={t("warRoom.composer.mentionList")} className="max-h-56 overflow-y-auto py-1">
+        <ul id={id} role="listbox" aria-label={t("loomCircle.composer.mentionList")} className="max-h-56 overflow-y-auto py-1">
           {options.map((a, i) => (
             <li
               key={a.agent_key}

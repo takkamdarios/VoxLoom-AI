@@ -33,7 +33,7 @@ function isAbort(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
 }
 
-/** 3-panel War Room: conversation rail | transcript + composer | context panel. */
+/** 3-panel LoomCircle: conversation rail | transcript + composer | context panel. */
 export function WarRoomShell() {
   const { workspace, user } = useAuth();
   const t = useT();
@@ -281,7 +281,7 @@ export function WarRoomShell() {
   }, [drawerOpen]);
 
   if (!workspace) {
-    return <div className="p-6 text-muted">{t("warRoom.selectWorkspace")}</div>;
+    return <div className="p-6 text-muted">{t("loomCircle.selectWorkspace")}</div>;
   }
 
   const contextProps = {
@@ -296,9 +296,9 @@ export function WarRoomShell() {
   return (
     <div className="flex h-[calc(100dvh-10rem)] min-h-[32rem] flex-col gap-3">
       <header className="flex items-baseline gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-fg md:text-2xl">{t("warRoom.title")}</h1>
-        <p className="hidden min-w-0 flex-1 truncate text-sm text-muted lg:block" title={t("warRoom.subtitle")}>
-          {t("warRoom.subtitle")}
+        <h1 className="text-xl font-bold tracking-tight text-fg md:text-2xl">{t("loomCircle.title")}</h1>
+        <p className="hidden min-w-0 flex-1 truncate text-sm text-muted lg:block" title={t("loomCircle.subtitle")}>
+          {t("loomCircle.subtitle")}
         </p>
       </header>
 
@@ -309,7 +309,7 @@ export function WarRoomShell() {
             "min-h-0 w-full shrink-0 flex-col md:flex md:w-72 md:border-r xl:w-80",
             mobileView === "rail" ? "flex" : "hidden",
           )}
-          aria-label={t("warRoom.rail.label")}
+          aria-label={t("loomCircle.rail.label")}
         >
           <ConversationRail
             conversations={conversations}
@@ -364,15 +364,15 @@ export function WarRoomShell() {
             <button
               type="button"
               onClick={() => toggleContext(false)}
-              aria-label={t("warRoom.context.expand")}
-              title={t("warRoom.context.expand")}
+              aria-label={t("loomCircle.context.expand")}
+              title={t("loomCircle.context.expand")}
               className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
             >
               <PanelRightOpen size={18} aria-hidden="true" />
             </button>
           </div>
         ) : (
-          <aside className="hidden min-h-0 w-80 shrink-0 flex-col border-l xl:flex" aria-label={t("warRoom.context.title")}>
+          <aside className="hidden min-h-0 w-80 shrink-0 flex-col border-l xl:flex" aria-label={t("loomCircle.context.title")}>
             <ContextPanel {...contextProps} onCollapse={() => toggleContext(true)} />
           </aside>
         )}
@@ -385,7 +385,7 @@ export function WarRoomShell() {
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label={t("warRoom.context.title")}
+            aria-label={t("loomCircle.context.title")}
             className="absolute inset-y-0 right-0 flex w-[min(24rem,92vw)] flex-col border-l bg-surface shadow-xl"
           >
             <ContextPanel {...contextProps} onClose={() => setDrawerOpen(false)} />

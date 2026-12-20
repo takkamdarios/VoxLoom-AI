@@ -71,8 +71,8 @@ export const en = {
     },
     overview: "Dashboard",
     overviewDesc: "Workspace health, agents and connections at a glance.",
-    warRoom: "War Room",
-    warRoomDesc: "Persisted multi-agent conversation with your agents.",
+    loomCircle: "LoomCircle",
+    loomCircleDesc: "Many minds. One vision.",
     agents: "Agents",
     agentsDesc: "The 35-agent virtual marketing agency.",
     builder: "Agent Builder",
@@ -122,7 +122,7 @@ export const en = {
       "Comments and messages appear here after a verified social connection syncs. Connect a provider, then return — nothing is simulated as live.",
     approvalsEmptyTitle: "No approvals waiting",
     approvalsEmptyBody:
-      "When Lexis, Guardian and Judge finish reviewing a draft, exact artifact hashes land here for human approval. Start a draft from the War Room.",
+      "When Lexis, Guardian and Judge finish reviewing a draft, exact artifact hashes land here for human approval. Start a draft from LoomCircle.",
     analyticsEmptyTitle: "No authorized analytics yet",
     analyticsEmptyBody:
       "Charts and exports need a verified live connection with analytics scopes. Until then the dashboard stays empty rather than inventing zeros.",
@@ -131,7 +131,7 @@ export const en = {
       "Durable publish jobs appear here after an approved artifact is scheduled. Approvals and a verified connection are required first.",
     studioEmptyTitle: "Studio is ready for owned media",
     studioEmptyBody:
-      "Upload and FFmpeg render pipelines ship in a later slice. Brand rules and War Room drafts are available now for copy work.",
+      "Upload and FFmpeg render pipelines ship in a later slice. Brand rules and LoomCircle drafts are available now for copy work.",
   },
   tabs: {
     label: "Open pages",
@@ -204,6 +204,9 @@ export const en = {
     noOpenTasks: "No open agent tasks right now.",
     filterActive: "Active range: {range}",
     comparePrior: "Compare prior period",
+    openTasksCompare: "Prior period: {prior} open",
+    from: "From",
+    to: "To",
     resetFilters: "Reset",
     range: {
       today: "Today",
@@ -224,18 +227,17 @@ export const en = {
     open: "{count} open",
     loading: "Loading agents",
   },
-  warRoom: {
-    title: "War Room",
-    subtitle:
-      "Persisted workspace conversation. Mention agents with @Atlas — acknowledgments are deterministic mocks until the orchestration runtime lands. Messages survive refresh.",
+  loomCircle: {
+    title: "LoomCircle",
+    subtitle: "Many minds. One vision.",
     newConversation: "New conversation",
-    selectWorkspace: "Select a workspace to open the War Room.",
+    selectWorkspace: "Select a workspace to open LoomCircle.",
     loading: "Loading",
     emptyConversations: "No conversations yet. Send a message to create one.",
     messages: "{count} messages",
     emptyThread: "Empty thread. Try:",
     emptyHint: "@Radar check trends for this week",
-    placeholder: "Message the War Room… use @AgentName to mention",
+    placeholder: "Message LoomCircle… use @AgentName to mention",
     send: "Send",
     sending: "Sending…",
     you: "You",
@@ -380,19 +382,27 @@ export const en = {
     themeHelp: "Choose Dark, White, or Gold. Preference is saved in this browser.",
     membersTitle: "Member management & roles",
     membersDesc: "Member invitations and role changes aren't enabled for this workspace yet.",
-    networksTitle: "Social network apps",
+    networksTitle: "Social network status",
     networksHelp:
-      "Enable each network separately for this VoxLoom (TikTok, Instagram, Facebook, YouTube). Same model as self-hosted tools like Postiz: you register the company apps once; creators only click Connect.",
+      "Official developer apps are configured by the VoxLoom deployment operator (environment / secret manager). Creators only click Connect — they never paste Client IDs or secrets.",
+    networksOperatorNote:
+      "This page is diagnostic only. Set TIKTOK_*, INSTAGRAM_*, META_*, and GOOGLE_/YOUTUBE_* in the server environment, register the redirect URI below with each provider, then creators can Connect.",
     networksCreatorNote:
-      "Influencers never see these fields. After a network shows Ready, open Connections and use Connect for that network only.",
-    networksDenied: "Only workspace owners and admins can enable platform apps.",
+      "Influencers never configure developer apps. When a network shows Ready, open Connections and click Connect.",
+    networksDenied: "Social network diagnostics are available from Settings.",
     networksReady: "Ready",
+    networksConfigured: "Operator configured",
+    networksMissingEnv: "Operator config required",
+    networksReadyDetail: "{provider} credentials are present on this install. Creators can Connect from Connections.",
+    networksEnvHint:
+      "Missing deployment credentials. The operator must set the official app Client ID/Secret in the server environment (never in the influencer UI).",
     networksNeedsSetup: "Needs setup",
+    networksRedirectUri: "Redirect URI (register exactly in the developer console)",
     networksRedirect: "Redirect URI (paste exactly in the developer console)",
     networksSave: "Save & unlock Connect",
     networksUnlocked: "{provider} unlocked. Open Connections and click Connect.",
     networksGoConnect: "Open Connections",
-    networksLink: "Enable social network apps",
+    networksLink: "Social network status",
   },
   brand: {
     title: "Brand",
@@ -439,8 +449,9 @@ export const en = {
     platformNotReady:
       "Unavailable",
     platformNotReadyDetail:
-      "{provider} isn’t enabled on this VoxLoom yet. Enable it under Settings → Social network apps (owners), then click Connect here.",
-    platformSetupLink: "Enable in Settings",
+      "{provider} isn’t available on this VoxLoom yet. The platform operator must configure the official developer application for this install — you don’t need a Client ID or Secret.",
+    platformSetupLink: "Diagnostics",
+    platformNotifyLink: "Notify me when available",
     configure: "Add key",
     configureTitle: "Add {provider} key",
     configureHelp:
@@ -458,6 +469,9 @@ export const en = {
     actionNotOk: "{provider} — not successful: {message}",
     loadFailed: "Could not load connections.",
     requestFailed: "Request failed.",
+    whatsappInfluencerHelp:
+      "Your workspace operator connects WhatsApp Business on the server. Add your mobile number under Notifications to receive alerts — you never paste Business API tokens here.",
+    whatsappNotificationsLink: "Set WhatsApp number",
     blockedExternal:
       "Connecting {provider} is blocked: required credentials are not configured on the server. Nothing was connected.",
     blockedMissing: "Missing configuration: {names}",
@@ -575,7 +589,7 @@ export const en = {
     },
   },
   gate: {
-    openWarRoom: "Open War Room",
+    openLoomCircle: "Open LoomCircle",
     openConnections: "Go to Connections",
     openApprovals: "Go to Approvals",
     openAgents: "View agents",

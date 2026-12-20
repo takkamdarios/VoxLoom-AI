@@ -2,7 +2,6 @@
 
 import { Loader } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { api, ApiError } from "@/lib/api";
@@ -11,7 +10,6 @@ import { safeNext } from "@/lib/safe-next";
 import { resolveWorkspaceId } from "@/lib/workspace-storage";
 
 export default function LoginPage() {
-  const router = useRouter();
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,8 +24,8 @@ export default function LoginPage() {
       const me = await api.login({ email: email.trim(), password });
       resolveWorkspaceId(me.workspaces);
       const next = safeNext(new URLSearchParams(window.location.search).get("next"));
-      router.replace(next);
-      router.refresh();
+      // Hard navigation so AuthProvider remounts against the new session cookie.
+      window.location.assign(next);
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

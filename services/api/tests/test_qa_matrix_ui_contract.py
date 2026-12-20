@@ -90,16 +90,27 @@ def _norm(path: str) -> str:
 def test_ui_contract_every_path_called_by_web_exists_in_openapi():
     src = (WEB / "src" / "lib" / "api.ts").read_text(encoding="utf-8")
     used = set()
-    for m in re.finditer(r"[`\"'](/(?:auth|workspaces|overview|agents|brand|connections|war-room|metrics|health)[^`\"']*)[`\"']", src):
+    for m in re.finditer(
+        r"[`\"'](/(?:auth|workspaces|overview|agents|brand|connections|loomcircle|war-room|metrics|health|notifications)[^`\"']*)[`\"']",
+        src,
+    ):
         used.add(_norm(m.group(1)))
     assert len(used) >= 20, used  # sanity: the regex found the real call sites
     served = {_norm(p) for p in app.openapi()["paths"]}
     missing = sorted(used - served)
     assert missing == [], f"web calls routes the API does not serve: {missing}"
     for p in (
-        "/war-room/conversations", "/war-room/conversations/{}", "/war-room/conversations/{}/messages",
-        "/war-room/conversations/{}/events", "/connections", "/connections/{}/connect", "/connections/{}/test",
-        "/connections/{}/refresh", "/connections/{}/disconnect", "/brand/vocabulary/check", "/overview",
+        "/loomcircle/conversations",
+        "/loomcircle/conversations/{}",
+        "/loomcircle/conversations/{}/messages",
+        "/loomcircle/conversations/{}/events",
+        "/connections",
+        "/connections/{}/connect",
+        "/connections/{}/test",
+        "/connections/{}/refresh",
+        "/connections/{}/disconnect",
+        "/brand/vocabulary/check",
+        "/overview",
     ):
         assert p in used and p in served, p
 

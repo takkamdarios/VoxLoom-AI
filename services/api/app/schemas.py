@@ -13,6 +13,14 @@ class HealthOut(BaseModel):
     app: str
     env: str
     external_writes_enabled: bool
+    version: str
+    build_revision: str
+    api_contract_version: str
+
+
+class ReadyOut(BaseModel):
+    status: str
+    checks: dict[str, str]
 
 
 class RegisterIn(BaseModel):
@@ -199,5 +207,10 @@ class OverviewOut(BaseModel):
     workspace: WorkspaceOut
     agent_count: int
     open_tasks: int
+    prior_open_tasks: int | None = None
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    prior_period_start: datetime | None = None
+    prior_period_end: datetime | None = None
     demo_metrics: DemoMetricsOut | None
     connection_summary: dict[str, str]

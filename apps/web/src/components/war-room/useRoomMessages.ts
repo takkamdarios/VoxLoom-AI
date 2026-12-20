@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_URL, ApiError, api, warRoomEventsPath } from "@/lib/api";
+import { API_URL, ApiError, api, loomCircleEventsPath } from "@/lib/api";
 import type { WarRoomMessage } from "@/lib/types";
 import { lastServerSequence, mergeMessages } from "./utils";
 
@@ -44,7 +44,7 @@ async function readSse(
 ): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${warRoomEventsPath(roomId, afterSequence)}`, {
+    res = await fetch(`${API_URL}${loomCircleEventsPath(roomId, afterSequence)}`, {
       headers: { Accept: "text/event-stream", "X-Workspace-Id": workspaceId },
       credentials: "include",
       signal,

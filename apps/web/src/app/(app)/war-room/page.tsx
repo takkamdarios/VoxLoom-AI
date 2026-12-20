@@ -1,5 +1,6 @@
-﻿import { WarRoomShell } from "@/components/war-room/WarRoomShell";
+﻿import { redirect } from "next/navigation";
 
-export default function WarRoomPage() {
-  return <WarRoomShell />;
+/** Legacy URL — permanent product route is /loomcircle. */
+export default function WarRoomRedirectPage() {
+  redirect("/loomcircle");
 }

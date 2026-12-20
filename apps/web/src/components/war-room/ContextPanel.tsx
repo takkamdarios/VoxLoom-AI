@@ -72,12 +72,12 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="context-panel">
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <h2 className="text-sm font-semibold text-fg">{t("warRoom.context.title")}</h2>
+        <h2 className="text-sm font-semibold text-fg">{t("loomCircle.context.title")}</h2>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            aria-label={t("warRoom.context.close")}
+            aria-label={t("loomCircle.context.close")}
             className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
           >
             <X size={16} aria-hidden="true" />
@@ -87,8 +87,8 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
           <button
             type="button"
             onClick={onCollapse}
-            aria-label={t("warRoom.context.collapse")}
-            title={t("warRoom.context.collapse")}
+            aria-label={t("loomCircle.context.collapse")}
+            title={t("loomCircle.context.collapse")}
             className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
           >
             <PanelRightClose size={16} aria-hidden="true" />
@@ -98,18 +98,18 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
         {!conversation ? (
-          <p className="text-sm text-muted">{t("warRoom.thread.selectRoomHint")}</p>
+          <p className="text-sm text-muted">{t("loomCircle.thread.selectRoomHint")}</p>
         ) : (
           <>
-            <Section icon={<Users size={14} aria-hidden="true" />} title={t("warRoom.context.participants")}>
+            <Section icon={<Users size={14} aria-hidden="true" />} title={t("loomCircle.context.participants")}>
               <ul className="space-y-1.5">
                 <li className="flex items-center gap-2.5 text-sm">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-cyan/40 bg-cyan/15 text-cyan">
                     <UserIcon size={14} aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-fg">{currentUserName || t("warRoom.context.you")}</span>
+                  <span className="min-w-0 flex-1 truncate text-fg">{currentUserName || t("loomCircle.context.you")}</span>
                   <Badge tone="cyan" className="uppercase">
-                    {t("warRoom.thread.human")}
+                    {t("loomCircle.thread.human")}
                   </Badge>
                 </li>
                 {participants.map((key) => {
@@ -122,26 +122,26 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-fg">{a?.name ?? `@${key}`}</span>
                         <span className="block truncate text-xs text-muted">
-                          {a ? t("warRoom.context.agentRole", { department: a.department, runtime: a.runtime_status }) : `@${key}`}
+                          {a ? t("loomCircle.context.agentRole", { department: a.department, runtime: a.runtime_status }) : `@${key}`}
                         </span>
                       </span>
                       <Badge tone="violet" className="uppercase">
-                        {t("warRoom.thread.agent")}
+                        {t("loomCircle.thread.agent")}
                       </Badge>
                     </li>
                   );
                 })}
               </ul>
-              {participants.length === 0 && <p className="mt-2 text-xs text-muted">{t("warRoom.context.noParticipants")}</p>}
+              {participants.length === 0 && <p className="mt-2 text-xs text-muted">{t("loomCircle.context.noParticipants")}</p>}
             </Section>
 
-            <Section icon={<ListChecks size={14} aria-hidden="true" />} title={t("warRoom.context.taskLedger")} hint={t("warRoom.context.taskLedgerHint")}>
+            <Section icon={<ListChecks size={14} aria-hidden="true" />} title={t("loomCircle.context.taskLedger")} hint={t("loomCircle.context.taskLedgerHint")}>
               {ledger.status === "loading" ? (
-                <p className="text-xs text-muted">{t("warRoom.context.taskLedgerLoading")}</p>
+                <p className="text-xs text-muted">{t("loomCircle.context.taskLedgerLoading")}</p>
               ) : ledger.status === "error" ? (
-                <p className="text-xs text-danger">{t("warRoom.context.taskLedgerFailed")}</p>
+                <p className="text-xs text-danger">{t("loomCircle.context.taskLedgerFailed")}</p>
               ) : ledger.tasks.length === 0 ? (
-                <p className="text-xs text-muted">{t("warRoom.context.taskLedgerEmpty")}</p>
+                <p className="text-xs text-muted">{t("loomCircle.context.taskLedgerEmpty")}</p>
               ) : (
                 <ul className="space-y-2">
                   {ledger.tasks.slice(0, MAX_LEDGER_ROWS).map((task) => {
@@ -160,9 +160,9 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
               )}
             </Section>
 
-            <Section icon={<ShieldAlert size={14} aria-hidden="true" />} title={t("warRoom.context.blockers")}>
+            <Section icon={<ShieldAlert size={14} aria-hidden="true" />} title={t("loomCircle.context.blockers")}>
               {blockers.length === 0 ? (
-                <p className="text-xs text-muted">{t("warRoom.context.noBlockers")}</p>
+                <p className="text-xs text-muted">{t("loomCircle.context.noBlockers")}</p>
               ) : (
                 <ul className="space-y-2">
                   {blockers.map((b) => (
@@ -177,21 +177,21 @@ export function ContextPanel({ conversation, participants, agentsByKey, messages
               )}
             </Section>
 
-            <Section icon={<FileBox size={14} aria-hidden="true" />} title={t("warRoom.context.artifacts")}>
-              <div className="rounded-xl border border-dashed p-3 text-xs text-muted">{t("warRoom.context.artifactsStub")}</div>
+            <Section icon={<FileBox size={14} aria-hidden="true" />} title={t("loomCircle.context.artifacts")}>
+              <div className="rounded-xl border border-dashed p-3 text-xs text-muted">{t("loomCircle.context.artifactsStub")}</div>
             </Section>
 
-            <Section title={t("warRoom.context.room")}>
+            <Section title={t("loomCircle.context.room")}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-                <dt className="text-muted">{t("warRoom.context.kind")}</dt>
+                <dt className="text-muted">{t("loomCircle.context.kind")}</dt>
                 <dd className="truncate font-mono text-fg">{conversation.kind}</dd>
                 {conversation.project_key && (
                   <>
-                    <dt className="text-muted">{t("warRoom.rail.kindProject")}</dt>
+                    <dt className="text-muted">{t("loomCircle.rail.kindProject")}</dt>
                     <dd className="truncate font-mono text-fg">{conversation.project_key}</dd>
                   </>
                 )}
-                <dt className="text-muted">{t("warRoom.context.messageCount")}</dt>
+                <dt className="text-muted">{t("loomCircle.context.messageCount")}</dt>
                 <dd className="text-fg">{Math.max(conversation.message_count, messages.filter((m) => !m.id.startsWith("local:")).length)}</dd>
               </dl>
             </Section>

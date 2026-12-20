@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from app.models.connection import ConnectionAccount, ConnectionStatus
-from app.models.oauth import OAuthState
+from app.models.oauth import OAuthAuthorizationAttempt
 from app.providers import live_adapter_available, missing_live_credentials
 from app.providers.live_tiktok import TikTokLiveAdapter, build_authorize_url
 from app.services.oauth import consume_oauth_state, create_oauth_state, generate_pkce
@@ -96,9 +96,10 @@ def test_connect_live_returns_authorization_url(client, auth, db_session):
     qs = parse_qs(parsed.query)
     assert qs["client_key"] == ["test_client_key"]
     assert qs["response_type"] == ["code"]
-    assert qs["code_challenge_method"] == ["S256"]
-    assert "state" in qs and "code_challenge" in qs
-    assert db_session.query(OAuthState).filter(OAuthState.state == qs["state"][0]).count() == 1
+    # Login Kit Web: CSRF state only (no PKCE in the official web guide).
+    assert "state" in qs and qs["state"][0]
+    assert "code_challenge" not in qs and "code_challenge_method" not in qs
+    assert db_session.query(OAuthAuthorizationAttempt).filter(OAuthAuthorizationAttempt.state == qs["state"][0]).count() == 1
 
 
 def test_callback_invalid_state_redirects_to_web(client):

@@ -20,11 +20,11 @@ describe("workspace tabs", () => {
   });
 
   it("opens a tab per route and never duplicates", () => {
-    let s = openTab(initialTabs(), "/war-room");
+    let s = openTab(initialTabs(), "/loomcircle");
     s = openTab(s, "/agents");
-    s = openTab(s, "/war-room");
-    expect(keys(s)).toEqual(["/overview", "/war-room", "/agents"]);
-    expect(s.mru[0]).toBe("/war-room");
+    s = openTab(s, "/loomcircle");
+    expect(keys(s)).toEqual(["/overview", "/loomcircle", "/agents"]);
+    expect(s.mru[0]).toBe("/loomcircle");
   });
 
   it("maps nested paths to the owning tab and remembers the last path", () => {
@@ -41,39 +41,39 @@ describe("workspace tabs", () => {
   });
 
   it("closing the active tab focuses the most recently active remaining tab", () => {
-    let s = openTab(initialTabs(), "/war-room");
+    let s = openTab(initialTabs(), "/loomcircle");
     s = openTab(s, "/agents");
     s = openTab(s, "/brand");
     s = openTab(s, "/agents");
     const r = closeTab(s, "/agents", "/agents");
-    expect(keys(r.state)).toEqual(["/overview", "/war-room", "/brand"]);
+    expect(keys(r.state)).toEqual(["/overview", "/loomcircle", "/brand"]);
     expect(r.navigateTo).toBe("/brand");
   });
 
   it("closing an inactive tab does not navigate", () => {
-    const s = openTab(initialTabs(), "/war-room");
-    const r = closeTab(s, "/overview", "/war-room");
-    expect(keys(r.state)).toEqual(["/war-room"]);
+    const s = openTab(initialTabs(), "/loomcircle");
+    const r = closeTab(s, "/overview", "/loomcircle");
+    expect(keys(r.state)).toEqual(["/loomcircle"]);
     expect(r.navigateTo).toBeNull();
   });
 
   it("closing the last tab returns to the dashboard", () => {
-    let s = openTab(initialTabs(), "/war-room");
-    s = closeOtherTabs(s, "/war-room");
-    const r = closeTab(s, "/war-room", "/war-room");
+    let s = openTab(initialTabs(), "/loomcircle");
+    s = closeOtherTabs(s, "/loomcircle");
+    const r = closeTab(s, "/loomcircle", "/loomcircle");
     expect(keys(r.state)).toEqual(["/overview"]);
     expect(r.navigateTo).toBe("/overview");
   });
 
   it("close others keeps only the chosen tab", () => {
-    let s = openTab(initialTabs(), "/war-room");
+    let s = openTab(initialTabs(), "/loomcircle");
     s = openTab(s, "/agents");
     expect(keys(closeOtherTabs(s, "/agents"))).toEqual(["/agents"]);
   });
 
   it("caps the number of open tabs", () => {
     let s = initialTabs();
-    const paths = ["/war-room", "/agents", "/approvals", "/analytics", "/connections", "/brand", "/permissions", "/settings", "/studio", "/calendar", "/inbox", "/quality", "/audit", "/privacy"];
+    const paths = ["/loomcircle", "/agents", "/approvals", "/analytics", "/connections", "/brand", "/permissions", "/settings", "/studio", "/calendar", "/inbox", "/quality", "/audit", "/privacy"];
     for (const p of paths) s = openTab(s, p);
     expect(s.tabs.length).toBe(MAX_TABS);
     expect(keys(s)).toContain("/privacy");
@@ -83,8 +83,8 @@ describe("workspace tabs", () => {
     const s = openTab(initialTabs(), "/agents/atlas");
     expect(serializeTabs(s)).not.toContain("title");
     expect(keys(parseTabs(serializeTabs(s)))).toEqual(["/overview", "/agents"]);
-    const bad = JSON.stringify({ tabs: [{ path: "//evil.com" }, { path: "https://evil.com" }, { path: "/nope" }, { path: "/war-room" }] });
-    expect(keys(parseTabs(bad))).toEqual(["/war-room"]);
+    const bad = JSON.stringify({ tabs: [{ path: "//evil.com" }, { path: "https://evil.com" }, { path: "/nope" }, { path: "/loomcircle" }] });
+    expect(keys(parseTabs(bad))).toEqual(["/loomcircle"]);
     expect(keys(parseTabs("not json"))).toEqual(["/overview"]);
     expect(keys(parseTabs(null))).toEqual(["/overview"]);
   });

@@ -37,7 +37,10 @@ def test_oauth_authorize_urls(provider, monkeypatch):
     host = urlparse(url).netloc
     if provider == "tiktok":
         assert host == "www.tiktok.com"
-    elif provider in {"instagram", "facebook"}:
+    elif provider == "instagram":
+        # Instagram API with Instagram Login uses the Instagram OAuth host.
+        assert "instagram.com" in host
+    elif provider == "facebook":
         assert "facebook.com" in host
     else:
         assert host == "accounts.google.com"

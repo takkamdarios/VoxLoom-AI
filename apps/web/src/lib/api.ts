@@ -9,6 +9,8 @@ import type {
   CreatorProfileInput,
   LoginInput,
   Me,
+  NotificationChannelPreference,
+  NotificationPreferences,
   Overview,
   RegisterInput,
   Conversation,
@@ -32,7 +34,7 @@ import type {
   WarRoomMessage,
   Workspace,
 } from "./types";
-import { getStoredWorkspaceId } from "./workspace-storage";
+import { clearWorkspaceMembership, getStoredWorkspaceId } from "./workspace-storage";
 
 // Default to same-origin `/api` rewrite (see next.config.mjs) so cookies stay on the web origin.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "/api").replace(/\/$/, "");
@@ -107,7 +109,12 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
 
   if (!res.ok) {
     const detail = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : data;
-    throw new ApiError(res.status, messageFromDetail(detail, res.statusText || `Request failed (${res.status})`), detail);
+    const message = messageFromDetail(detail, res.statusText || `Request failed (${res.status})`);
+    // Stale localStorage / React workspace vs cookie session — drop id and re-sync auth.
+    if (res.status === 403 && /not a member of this workspace/i.test(message)) {
+      clearWorkspaceMembership();
+    }
+    throw new ApiError(res.status, message, detail);
   }
   return data as T;
 }
@@ -158,16 +165,37 @@ export const api = {
   overview: (
     workspaceId?: string,
     signal?: AbortSignal,
-    filters?: { range?: string; platforms?: string[]; compare?: boolean },
+    filters?: {
+      range?: string;
+      from?: string | null;
+      to?: string | null;
+      platforms?: string[];
+      compare?: boolean;
+    },
   ) => {
     const q = new URLSearchParams();
-    if (filters?.range) q.set("range", filters.range === "custom" ? "30d" : filters.range);
+    if (filters?.range) q.set("range", filters.range);
+    if (filters?.range === "custom") {
+      if (filters.from) q.set("from", filters.from);
+      if (filters.to) q.set("to", filters.to);
+    }
     for (const p of filters?.platforms ?? []) q.append("platform", p);
     if (filters?.compare) q.set("compare", "true");
     const qs = q.toString();
     const path = qs ? "/overview?" + qs : "/overview";
     return apiFetch<Overview>(path, { workspaceId, signal });
   },
+  notificationPreferences: (workspaceId?: string, signal?: AbortSignal) =>
+    apiFetch<NotificationPreferences>("/notifications/preferences", { workspaceId, signal }),
+  saveWhatsAppPreference: (
+    input: { phone_e164: string; consent: boolean },
+    workspaceId?: string,
+  ) =>
+    apiFetch<NotificationChannelPreference>("/notifications/preferences/whatsapp", {
+      method: "PUT",
+      body: input,
+      workspaceId,
+    }),
   agents: (workspaceId?: string, signal?: AbortSignal) => apiFetch<Agent[]>("/agents", { workspaceId, signal }),
   agent: (key: string, workspaceId?: string, signal?: AbortSignal) =>
     apiFetch<Agent>(`/agents/${encodeURIComponent(key)}`, { workspaceId, signal }),
@@ -212,11 +240,11 @@ export const api = {
       workspaceId,
     }),
 
-  // war room
+  // LoomCircle (multi-agent conversation)
   conversations: (workspaceId?: string, signal?: AbortSignal) =>
-    apiFetch<Conversation[]>("/war-room/conversations", { workspaceId, signal }),
+    apiFetch<Conversation[]>("/loomcircle/conversations", { workspaceId, signal }),
   createConversation: (title: string, workspaceId?: string, opts: CreateConversationOptions = {}) =>
-    apiFetch<Conversation>("/war-room/conversations", {
+    apiFetch<Conversation>("/loomcircle/conversations", {
       method: "POST",
       body: {
         title,
@@ -231,14 +259,14 @@ export const api = {
     patch: { pinned?: boolean; archived?: boolean },
     workspaceId?: string,
   ) =>
-    apiFetch<Conversation>(`/war-room/conversations/${encodeURIComponent(conversationId)}`, {
+    apiFetch<Conversation>(`/loomcircle/conversations/${encodeURIComponent(conversationId)}`, {
       method: "PATCH",
       body: patch,
       workspaceId,
     }),
   messages: (conversationId: string, afterSequence = 0, workspaceId?: string, signal?: AbortSignal) =>
     apiFetch<WarRoomMessage[]>(
-      `/war-room/conversations/${encodeURIComponent(conversationId)}/messages?after_sequence=${afterSequence}`,
+      `/loomcircle/conversations/${encodeURIComponent(conversationId)}/messages?after_sequence=${afterSequence}`,
       { workspaceId, signal },
     ),
   postMessage: async (
@@ -247,7 +275,7 @@ export const api = {
     workspaceId?: string,
     opts: { clientMessageId?: string; signal?: AbortSignal } = {},
   ): Promise<PostMessageResult> => {
-    const raw = await apiFetch<unknown>(`/war-room/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    const raw = await apiFetch<unknown>(`/loomcircle/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",
       body: { body, ...(opts.clientMessageId ? { client_message_id: opts.clientMessageId } : {}) },
       workspaceId,
@@ -279,6 +307,6 @@ export function normalizePostMessage(raw: unknown): PostMessageResult {
 }
 
 /** Path (relative to API_URL) of the optional SSE stream for a room. */
-export function warRoomEventsPath(conversationId: string, afterSequence: number): string {
-  return `/war-room/conversations/${encodeURIComponent(conversationId)}/events?after_sequence=${afterSequence}`;
+export function loomCircleEventsPath(conversationId: string, afterSequence: number): string {
+  return `/loomcircle/conversations/${encodeURIComponent(conversationId)}/events?after_sequence=${afterSequence}`;
 }

@@ -21,29 +21,29 @@ export function statusView(status: string | null): StatusView {
     case "queued":
     case "pending":
     case "acknowledged":
-      return { labelKey: "warRoom.event.statusQueued", tone: "neutral", Icon: Clock };
+      return { labelKey: "loomCircle.event.statusQueued", tone: "neutral", Icon: Clock };
     case "running":
     case "in_progress":
-      return { labelKey: "warRoom.event.statusRunning", tone: "cyan", Icon: Loader2 };
+      return { labelKey: "loomCircle.event.statusRunning", tone: "cyan", Icon: Loader2 };
     case "done":
     case "completed":
     case "succeeded":
     case "success":
-      return { labelKey: "warRoom.event.statusDone", tone: "emerald", Icon: CheckCircle2 };
+      return { labelKey: "loomCircle.event.statusDone", tone: "emerald", Icon: CheckCircle2 };
     case "failed":
     case "error":
-      return { labelKey: "warRoom.event.statusFailed", tone: "danger", Icon: CircleAlert };
+      return { labelKey: "loomCircle.event.statusFailed", tone: "danger", Icon: CircleAlert };
     case "blocked":
     case "awaiting_human":
-      return { labelKey: "warRoom.event.statusBlocked", tone: "danger", Icon: CircleAlert };
+      return { labelKey: "loomCircle.event.statusBlocked", tone: "danger", Icon: CircleAlert };
     case "cancelled":
     case "canceled":
-      return { labelKey: "warRoom.event.statusCancelled", tone: "neutral", Icon: CircleAlert };
+      return { labelKey: "loomCircle.event.statusCancelled", tone: "neutral", Icon: CircleAlert };
     case "awaiting_review":
     case "needs_review":
-      return { labelKey: "warRoom.event.statusReview", tone: "amber", Icon: Radio };
+      return { labelKey: "loomCircle.event.statusReview", tone: "amber", Icon: Radio };
     default:
-      return { labelKey: "warRoom.event.statusUnknown", tone: "neutral", Icon: Clock };
+      return { labelKey: "loomCircle.event.statusUnknown", tone: "neutral", Icon: Clock };
   }
 }
 
@@ -54,16 +54,16 @@ export function EventCard({ message, model }: { message: WarRoomMessage; model?:
   const ev = model ?? readEvent(message);
   if (!ev) return null;
 
-  const agent = ev.agentKey ? `@${ev.agentKey}` : t("warRoom.event.agent");
+  const agent = ev.agentKey ? `@${ev.agentKey}` : t("loomCircle.event.agent");
   const type = ev.type.toLowerCase();
   const title =
     type === "ack"
-      ? t("warRoom.event.ackTitle", { agent })
+      ? t("loomCircle.event.ackTitle", { agent })
       : type.startsWith("task")
-        ? t("warRoom.event.taskTitle", { agent })
+        ? t("loomCircle.event.taskTitle", { agent })
         : message.author_type === "system"
-          ? t("warRoom.event.systemTitle")
-          : t("warRoom.event.eventTitle", { agent });
+          ? t("loomCircle.event.systemTitle")
+          : t("loomCircle.event.eventTitle", { agent });
   const sv = statusView(ev.status);
   const StatusIcon = sv.Icon;
   const diagnostics = JSON.stringify({ event_kind: message.event_kind ?? undefined, status: message.status ?? undefined, ...ev.raw }, null, 2);
@@ -81,7 +81,7 @@ export function EventCard({ message, model }: { message: WarRoomMessage; model?:
         <span className="min-w-0 flex-1 truncate font-semibold text-fg">{title}</span>
         {ev.isSimulation && (
           <Badge tone="amber" className="uppercase">
-            <FlaskConical size={11} aria-hidden="true" /> {t("warRoom.event.simulation")}
+            <FlaskConical size={11} aria-hidden="true" /> {t("loomCircle.event.simulation")}
           </Badge>
         )}
         {ev.status && (
@@ -92,20 +92,20 @@ export function EventCard({ message, model }: { message: WarRoomMessage; model?:
         )}
       </div>
 
-      {ev.isSimulation && <p className="mt-2 text-xs text-amber">{t("warRoom.event.simulationHelp")}</p>}
+      {ev.isSimulation && <p className="mt-2 text-xs text-amber">{t("loomCircle.event.simulationHelp")}</p>}
 
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         {ev.agentKey && (
           <>
-            <dt className="text-muted">{t("warRoom.event.agent")}</dt>
+            <dt className="text-muted">{t("loomCircle.event.agent")}</dt>
             <dd className="truncate font-mono text-fg">@{ev.agentKey}</dd>
           </>
         )}
-        <dt className="text-muted">{t("warRoom.event.type")}</dt>
+        <dt className="text-muted">{t("loomCircle.event.type")}</dt>
         <dd className="truncate font-mono text-fg">{ev.type}</dd>
         {ev.mode && (
           <>
-            <dt className="text-muted">{t("warRoom.event.mode")}</dt>
+            <dt className="text-muted">{t("loomCircle.event.mode")}</dt>
             <dd className="truncate font-mono text-fg">{ev.mode}</dd>
           </>
         )}
@@ -119,7 +119,7 @@ export function EventCard({ message, model }: { message: WarRoomMessage; model?:
         className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-fg"
       >
         <ChevronDown size={13} className={clsx("transition-transform", open && "rotate-180")} aria-hidden="true" />
-        {open ? t("warRoom.event.hideDiagnostics") : t("warRoom.event.showDiagnostics")}
+        {open ? t("loomCircle.event.hideDiagnostics") : t("loomCircle.event.showDiagnostics")}
       </button>
       {open && (
         <pre

@@ -73,8 +73,8 @@ export const fr: MessageTree = {
     },
     overview: "Tableau de bord",
     overviewDesc: "Santé de l’espace, agents et connexions en un coup d’œil.",
-    warRoom: "Salle de guerre",
-    warRoomDesc: "Conversation multi-agents persistante avec vos agents.",
+    loomCircle: "LoomCircle",
+    loomCircleDesc: "Plusieurs intelligences. Une seule vision.",
     agents: "Agents",
     agentsDesc: "L’agence marketing virtuelle à 35 agents.",
     builder: "Créateur d’agents",
@@ -124,7 +124,7 @@ export const fr: MessageTree = {
       "Les commentaires et messages apparaissent ici après la synchronisation d’une connexion sociale vérifiée. Connectez un fournisseur, puis revenez — rien n’est simulé comme live.",
     approvalsEmptyTitle: "Aucune approbation en attente",
     approvalsEmptyBody:
-      "Lorsque Lexis, Guardian et Judge ont examiné un brouillon, les empreintes exactes arrivent ici pour validation humaine. Démarrez un brouillon depuis la Salle de guerre.",
+      "Lorsque Lexis, Guardian et Judge ont examiné un brouillon, les empreintes exactes arrivent ici pour validation humaine. Démarrez un brouillon depuis LoomCircle.",
     analyticsEmptyTitle: "Pas encore d’analytique autorisée",
     analyticsEmptyBody:
       "Les graphiques et exports exigent une connexion live vérifiée avec des scopes analytics. En attendant, le tableau de bord reste vide plutôt que d’inventer des zéros.",
@@ -133,7 +133,7 @@ export const fr: MessageTree = {
       "Les tâches de publication durables apparaissent ici après planification d’un artefact approuvé. Approvals et connexion vérifiée d’abord.",
     studioEmptyTitle: "Le Studio est prêt pour vos médias",
     studioEmptyBody:
-      "Les pipelines d’upload et FFmpeg arrivent dans une prochaine itération. Les règles de marque et la Salle de guerre sont disponibles pour le copy.",
+      "Les pipelines d’upload et FFmpeg arrivent dans une prochaine itération. Les règles de marque et LoomCircle sont disponibles pour le copy.",
   },
   tabs: {
     label: "Pages ouvertes",
@@ -206,6 +206,9 @@ export const fr: MessageTree = {
     noOpenTasks: "Aucune tâche d’agent ouverte pour le moment.",
     filterActive: "Période active : {range}",
     comparePrior: "Comparer à la période précédente",
+    openTasksCompare: "Période précédente : {prior} ouvertes",
+    from: "Du",
+    to: "Au",
     resetFilters: "Réinitialiser",
     range: {
       today: "Aujourd’hui",
@@ -226,18 +229,17 @@ export const fr: MessageTree = {
     open: "{count} ouvertes",
     loading: "Chargement des agents",
   },
-  warRoom: {
-    title: "Salle de guerre",
-    subtitle:
-      "Conversation d’espace persistante. Mentionnez des agents avec @Atlas — les accusés de réception sont des mocks déterministes jusqu’au runtime d’orchestration. Les messages survivent au rechargement.",
+  loomCircle: {
+    title: "LoomCircle",
+    subtitle: "Plusieurs intelligences. Une seule vision.",
     newConversation: "Nouvelle conversation",
-    selectWorkspace: "Sélectionnez un espace pour ouvrir la salle de guerre.",
+    selectWorkspace: "Sélectionnez un espace pour ouvrir LoomCircle.",
     loading: "Chargement",
     emptyConversations: "Aucune conversation. Envoyez un message pour en créer une.",
     messages: "{count} messages",
     emptyThread: "Fil vide. Essayez :",
     emptyHint: "@Radar analyser les tendances de la semaine",
-    placeholder: "Écrire dans la salle de guerre… utilisez @NomAgent pour mentionner",
+    placeholder: "Écrire dans LoomCircle… utilisez @NomAgent pour mentionner",
     send: "Envoyer",
     sending: "Envoi…",
     you: "Vous",
@@ -383,19 +385,27 @@ export const fr: MessageTree = {
     themeHelp: "Choisissez Sombre, Blanc ou Or. La préférence est enregistrée dans ce navigateur.",
     membersTitle: "Gestion des membres et rôles",
     membersDesc: "Les invitations de membres et les changements de rôle ne sont pas encore activés pour cet espace.",
-    networksTitle: "Apps des réseaux sociaux",
+    networksTitle: "État des réseaux sociaux",
     networksHelp:
-      "Activez chaque réseau séparément pour ce VoxLoom (TikTok, Instagram, Facebook, YouTube). Même modèle que Postiz en self-host : vous enregistrez les apps de la société une fois ; les créateurs cliquent seulement sur Connecter.",
+      "Les apps développeur officielles sont configurées par l’opérateur de déploiement VoxLoom (environnement / gestionnaire de secrets). Les créateurs cliquent seulement sur Connecter — jamais de Client ID ni de secret.",
+    networksOperatorNote:
+      "Page diagnostic uniquement. Définissez TIKTOK_*, INSTAGRAM_*, META_* et GOOGLE_/YOUTUBE_* dans l’environnement serveur, enregistrez l’URI de redirection ci-dessous chez chaque fournisseur, puis les créateurs peuvent Connecter.",
     networksCreatorNote:
-      "Les influenceurs ne voient jamais ces champs. Quand un réseau est Prêt, ouvrez Connexions et utilisez Connecter pour ce réseau uniquement.",
-    networksDenied: "Seuls les propriétaires et admins peuvent activer les apps plateforme.",
+      "Les influenceurs ne configurent jamais les apps développeur. Quand un réseau est Prêt, ouvrez Connexions et cliquez sur Connecter.",
+    networksDenied: "Les diagnostics réseaux sont disponibles dans Paramètres.",
     networksReady: "Prêt",
+    networksConfigured: "Configuré par l’opérateur",
+    networksMissingEnv: "Config opérateur requise",
+    networksReadyDetail: "Les identifiants {provider} sont présents sur cette installation. Les créateurs peuvent Connecter depuis Connexions.",
+    networksEnvHint:
+      "Identifiants de déploiement manquants. L’opérateur doit définir le Client ID/Secret officiel dans l’environnement serveur (jamais dans l’interface influenceur).",
     networksNeedsSetup: "À configurer",
+    networksRedirectUri: "URI de redirection (à enregistrer exactement dans la console développeur)",
     networksRedirect: "URI de redirection (à coller exactement dans la console développeur)",
     networksSave: "Enregistrer et débloquer Connecter",
     networksUnlocked: "{provider} débloqué. Ouvrez Connexions et cliquez sur Connecter.",
     networksGoConnect: "Ouvrir Connexions",
-    networksLink: "Activer les apps des réseaux sociaux",
+    networksLink: "État des réseaux sociaux",
   },
   brand: {
     title: "Marque",
@@ -442,8 +452,9 @@ export const fr: MessageTree = {
     platformNotReady:
       "Indisponible",
     platformNotReadyDetail:
-      "{provider} n’est pas encore activé sur ce VoxLoom. Activez-le dans Paramètres → Apps des réseaux sociaux (propriétaires), puis cliquez sur Connecter ici.",
-    platformSetupLink: "Activer dans Paramètres",
+      "{provider} n’est pas encore disponible sur ce VoxLoom. L’opérateur de la plateforme doit configurer l’application développeur officielle pour cette installation — vous n’avez pas besoin de Client ID ni de Secret.",
+    platformSetupLink: "Diagnostics",
+    platformNotifyLink: "Me prévenir quand c’est disponible",
     configure: "Ajouter une clé",
     configureTitle: "Ajouter une clé {provider}",
     configureHelp:
@@ -461,6 +472,9 @@ export const fr: MessageTree = {
     actionNotOk: "{provider} — sans succès : {message}",
     loadFailed: "Impossible de charger les connexions.",
     requestFailed: "Échec de la requête.",
+    whatsappInfluencerHelp:
+      "L’opérateur de l’espace connecte WhatsApp Business sur le serveur. Ajoutez votre numéro dans Notifications pour recevoir les alertes — vous ne collez jamais de jetons API Business ici.",
+    whatsappNotificationsLink: "Définir le numéro WhatsApp",
     blockedExternal:
       "La connexion à {provider} est bloquée : les identifiants requis ne sont pas configurés sur le serveur. Rien n’a été connecté.",
     blockedMissing: "Configuration manquante : {names}",
@@ -579,7 +593,7 @@ export const fr: MessageTree = {
     },
   },
   gate: {
-    openWarRoom: "Ouvrir la salle de guerre",
+    openLoomCircle: "Ouvrir LoomCircle",
     openConnections: "Aller aux connexions",
     openApprovals: "Aller aux approbations",
     openAgents: "Voir les agents",

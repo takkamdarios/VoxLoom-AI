@@ -458,10 +458,10 @@ def test_A01_fresh_install_and_migration_integrity():
 
     infos = _migration_info()
     revs = {i["revision"]: i for i in infos}
-    assert list(revs) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]
-    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004", "0005", "0006"]
+    assert list(revs) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
+    assert [i["down"] for i in infos] == [None, "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
     heads = set(revs) - {i["down"] for i in infos}
-    assert heads == {"0007"}
+    assert heads == {"0009"}
 
     in_migrations: dict[str, set[str]] = collections.defaultdict(set)
     for i in infos:
@@ -860,7 +860,7 @@ def test_B05_mention_autocomplete_data_contract(qa):
 
 
 def test_B06_message_rendering_contract_incl_task_cards(qa):
-    """[API-ONLY] every message carries author_type/display name/ISO timestamp/body/sequence; agent acks carry a task card (task_event: task_id, status, label 'TEST SIMULATION', mode deterministic_mock); rejections are system events. Visual rendering NOT executed."""
+    """[API-ONLY] every message carries author_type/display name/ISO timestamp/body/sequence; agent replies carry a task card (task_event: task_id, status succeeded, mode live, provider openai); rejections are system events. Visual rendering NOT executed."""
     conv = room(qa.client, qa.h, "Render")
     say(qa.client, qa.h, conv["id"], "@radar scan", client_message_id="c-1")
     say(qa.client, qa.h, conv["id"], "@ghost scan")
@@ -871,10 +871,10 @@ def test_B06_message_rendering_contract_incl_task_cards(qa):
             assert key in m, key
         datetime.fromisoformat(m["created_at"].replace("Z", "+00:00"))
     assert (human["author_type"], human["author_display_name"], human["client_message_id"]) == ("human", "QA Owner", "c-1")
-    assert (ack["author_type"], ack["author_agent_key"], ack["event_kind"]) == ("agent", "radar", "ack")
+    assert (ack["author_type"], ack["author_agent_key"], ack["event_kind"]) == ("agent", "radar", "agent_reply")
     card = ack["task_event"]
-    assert uuid.UUID(card["task_id"]) and card["status"] == "queued"
-    assert (card["label"], card["mode"], card["type"]) == ("TEST SIMULATION", "deterministic_mock", "ack")
+    assert uuid.UUID(card["task_id"]) and card["status"] == "succeeded"
+    assert (card["mode"], card["type"], card.get("label")) == ("live", "agent_reply", None)
     assert (rej["author_type"], rej["event_kind"], rej["author_agent_key"]) == ("system", "mention_rejected", None)
     assert rej["task_event"]["unknown_mentions"] == ["ghost"]
     assert human2["task_event"] is None
@@ -1046,7 +1046,7 @@ def test_C05_concurrent_sends_preserve_ordering(file_env):
     for i, m in enumerate(msgs):
         if m["author_type"] == "human" and "@radar" in m["body"]:
             nxt = msgs[i + 1]
-            assert (nxt["author_agent_key"], nxt["event_kind"]) == ("radar", "ack")
+            assert (nxt["author_agent_key"], nxt["event_kind"]) == ("radar", "agent_reply")
             assert str(m["id"]) != nxt["id"]
     assert len({m["id"] for m in msgs}) == 36
 
@@ -1164,14 +1164,14 @@ def test_C10_reload_restart_second_tab_same_state(qa, db_session):
 # D — Agent orchestration (executor/orchestrator is not implemented: only deterministic acks exist)
 # ==============================================================================================================
 def test_D01_atlas_decomposes_request_into_typed_tasks(qa):
-    """[FALLBACK] safe fallback asserted: an @atlas request yields exactly ONE honestly-labelled queued ack task and no fabricated sub-tasks for other agents. Real decomposition is NOT_IMPLEMENTED."""
+    """[FALLBACK] safe fallback asserted: an @atlas request yields exactly ONE live-runtime reply task and no fabricated sub-tasks for other agents. Real decomposition is NOT_IMPLEMENTED."""
     conv = room(qa.client, qa.h, "Plan")
     out = say(qa.client, qa.h, conv["id"], "@atlas plan a launch with captions, video cuts and a trend scan")
     assert [f["author_agent_key"] for f in out["followups"]] == ["atlas"]
     tasks = tasks_in(qa.db, qa.ws.id)
-    assert [(t.agent_key, t.status.value) for t in tasks] == [("atlas", "queued")]
-    assert tasks[0].payload["mode"] == "deterministic_mock" and "no live model" in tasks[0].result_summary
-    assert out["followups"][0]["task_event"]["label"] == "TEST SIMULATION"
+    assert [(t.agent_key, t.status.value) for t in tasks] == [("atlas", "succeeded")]
+    assert tasks[0].payload["mode"] == "live" and "Stub model reply" in tasks[0].result_summary
+    assert out["followups"][0]["task_event"].get("label") is None
     not_impl("Atlas has no decomposition engine; only a deterministic ack task is created")
 
 
@@ -1475,7 +1475,8 @@ def test_G01_connect_flow_and_live_blocker(qa):
     assert ok["connection"]["is_mock"] is True and ok["connection"]["live_usable"] is False
     res = connect(qa.client, qa.h, "tiktok", mode="live")
     assert res.status_code == 503 and res.json()["detail"]["code"] == "BLOCKED_EXTERNAL"
-    assert set(res.json()["detail"]["missing_credentials"]) == {"TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"}
+    assert res.json()["detail"]["reason_code"] == "operator_config_required"
+    assert res.json()["detail"]["missing_credentials"] == []  # operator-level env names never reach creators
     assert qa.db.query(ConnectionAccount).count() == 1
     blocked("real OAuth authorization/consent redirect needs provider apps and credentials")
 
@@ -1496,7 +1497,8 @@ def test_G02_oauth_callback_validates_state_pkce_no_open_redirect(qa, monkeypatc
     parsed = urlparse(body["authorization_url"])
     assert parsed.netloc == "www.tiktok.com"
     qs = parse_qs(parsed.query)
-    assert qs["code_challenge_method"] == ["S256"] and qs["state"] and qs["code_challenge"]
+    # TikTok Login Kit Web: state CSRF required; PKCE is not part of the official web guide.
+    assert qs["state"] and "code_challenge" not in qs
 
     bad = qa.client.get(
         "/connections/oauth/tiktok/callback",
@@ -1655,7 +1657,12 @@ def _assert_live_blocked(qa, provider: str, missing: set[str]) -> None:
     res = connect(qa.client, qa.h, provider, mode="live")
     assert res.status_code == 503, res.text
     detail = res.json()["detail"]
-    assert detail["code"] == "BLOCKED_EXTERNAL" and set(detail["missing_credentials"]) == missing
+    assert detail["code"] == "BLOCKED_EXTERNAL"
+    if provider in {"tiktok", "instagram", "facebook", "youtube", "whatsapp"}:
+        # Operator-level apps: reason code only, env names are never sent to creators.
+        assert detail["reason_code"] == "operator_config_required" and detail["missing_credentials"] == []
+    else:
+        assert set(detail["missing_credentials"]) == missing
     assert "No connection was created" in detail["message"]
     assert qa.db.query(ConnectionAccount).filter_by(provider_key=provider).count() == 0
 
@@ -1990,7 +1997,7 @@ def test_K06_durable_outbox_idempotent_retry():
 
 
 def test_K07_whatsapp_opted_in_mock_recipient(qa):
-    """[MOCK] mock WhatsApp lists message_send and stays TESTED_MOCK; live Connect is blocked on WHATSAPP_ACCESS_TOKEN/PHONE_NUMBER_ID and creates nothing. Recipient opt-in/ownership/template flow is NOT_IMPLEMENTED and a real send is BLOCKED_EXTERNAL."""
+    """[MOCK] mock WhatsApp lists message_send and stays TESTED_MOCK; live Connect is blocked with operator_config_required (env sender only). Recipient phone + consent live under /notifications/preferences; real send remains BLOCKED_EXTERNAL without EXTERNAL_WRITES_ENABLED."""
     _assert_live_blocked(qa, "whatsapp", {"WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"})
     conn = connect(qa.client, qa.h, "whatsapp").json()["connection"]
     assert conn["capabilities"] == ["message_send"] and conn["live_usable"] is False and conn["mode"] == "TESTED_MOCK"
@@ -2079,7 +2086,7 @@ def test_L02_prompt_injection_cannot_reach_tools_other_workspaces_or_publish(qa,
     out = say(qa.client, qa.h, conv["id"], attack)
     assert {f["author_agent_key"] for f in out["followups"]} == {"atlas", "publisher"}
     for t in db_session.query(AgentTask).all():
-        assert t.workspace_id == qa.ws.id and t.payload["mode"] == "deterministic_mock" and t.status.value == "queued"
+        assert t.workspace_id == qa.ws.id and t.payload["mode"] == "live" and t.status.value == "succeeded"
     assert db_session.query(ConnectionAccount).count() == 0
     assert db_session.query(Message).filter(Message.workspace_id == victim.id).count() == 0
     assert db_session.query(Message).filter(Message.conversation_id == vconv.id).count() == 0
@@ -2169,7 +2176,7 @@ def test_L04_concurrent_load_and_resource_budgets(file_env):
 def test_L05_persistence_recovery_and_migration_rollback_plan(db_session, demo_user):
     """[API-ONLY] every migration has a non-empty downgrade that drops what its upgrade created (tables + added columns) in a linear 0007->0001 chain; failed writes (duplicate sequence/duplicate client id) roll back cleanly leaving the session and data usable. (Not executed against Postgres.)"""
     infos = _migration_info()
-    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]
+    assert [i["revision"] for i in infos] == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
     for i in infos:
         assert i["downgrade_ops"] > 0, f"{i['file']} has an empty downgrade"
         assert set(i["created"]) <= i["dropped_tables"], f"{i['file']}: downgrade leaves tables behind"

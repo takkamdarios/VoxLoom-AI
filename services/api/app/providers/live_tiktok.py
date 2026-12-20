@@ -44,18 +44,25 @@ def build_authorize_url(
     *,
     redirect_uri: str,
     state: str,
-    code_challenge: str,
+    code_challenge: str | None = None,
     scopes: str = DEFAULT_SCOPES,
 ) -> str:
-    params = {
+    """TikTok Login Kit Web (https://developers.tiktok.com/doc/login-kit-web).
+
+    Web flow requires client_key, scope, redirect_uri, state, response_type=code.
+    PKCE (code_challenge) is optional for web; include only when a verifier was created
+    (desktop/sandbox flows). Production web redirects must be HTTPS.
+    """
+    params: dict[str, str] = {
         "client_key": _client_key(),
         "response_type": "code",
         "scope": scopes,
         "redirect_uri": redirect_uri,
         "state": state,
-        "code_challenge": code_challenge,
-        "code_challenge_method": "S256",
     }
+    if code_challenge:
+        params["code_challenge"] = code_challenge
+        params["code_challenge_method"] = "S256"
     return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
@@ -63,16 +70,17 @@ def exchange_code(
     *,
     code: str,
     redirect_uri: str,
-    code_verifier: str,
+    code_verifier: str | None = None,
 ) -> dict[str, Any]:
-    data = {
+    data: dict[str, str] = {
         "client_key": _client_key(),
         "client_secret": _client_secret(),
         "code": code,
         "grant_type": "authorization_code",
         "redirect_uri": redirect_uri,
-        "code_verifier": code_verifier,
     }
+    if code_verifier:
+        data["code_verifier"] = code_verifier
     with httpx.Client(timeout=HTTP_TIMEOUT) as client:
         res = client.post(TOKEN_URL, data=data, headers={"Content-Type": "application/x-www-form-urlencoded"})
     payload = res.json() if res.content else {}

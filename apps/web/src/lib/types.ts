@@ -113,8 +113,26 @@ export interface Overview {
   workspace: Workspace;
   agent_count: number;
   open_tasks: number;
+  prior_open_tasks?: number | null;
+  period_start?: string | null;
+  period_end?: string | null;
+  prior_period_start?: string | null;
+  prior_period_end?: string | null;
   demo_metrics: DemoMetrics | null;
   connection_summary: Record<string, string>;
+}
+
+export interface NotificationChannelPreference {
+  channel: string;
+  destination: string | null;
+  consent_at: string | null;
+  verified_at: string | null;
+  opted_out_at: string | null;
+  preferences: Record<string, unknown>;
+}
+
+export interface NotificationPreferences {
+  whatsapp: NotificationChannelPreference | null;
 }
 
 /** Mirrors app.models.connection.ConnectionStatus. Each state is distinct; only the two "live" ones mean usable. */

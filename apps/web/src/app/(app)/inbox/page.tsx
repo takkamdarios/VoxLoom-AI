@@ -13,8 +13,8 @@ export default function InboxPage() {
       emptyBody={t("workflow.inboxEmptyBody")}
       primaryHref="/connections"
       primaryLabel={t("nav.connections")}
-      secondaryHref="/war-room"
-      secondaryLabel={t("nav.warRoom")}
+      secondaryHref="/loomcircle"
+      secondaryLabel={t("nav.loomCircle")}
     />
   );
 }

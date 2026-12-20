@@ -130,7 +130,7 @@ export function Composer({ roomId, agents, agentsLoading, agentsFailed, onSend, 
     }
   }
 
-  const attachHelp = t("warRoom.composer.attachDisabled");
+  const attachHelp = t("loomCircle.composer.attachDisabled");
   const canSend = value.trim().length > 0;
 
   return (
@@ -149,11 +149,11 @@ export function Composer({ roomId, agents, agentsLoading, agentsFailed, onSend, 
         )}
 
         <div className="flex items-end gap-2 rounded-2xl border bg-bg/70 p-2 focus-within:border-cyan/60 focus-within:ring-2 focus-within:ring-cyan/20">
-          <span title={uploadsReady ? t("warRoom.composer.attach") : attachHelp} className="shrink-0">
+          <span title={uploadsReady ? t("loomCircle.composer.attach") : attachHelp} className="shrink-0">
             <button
               type="button"
               disabled={!uploadsReady}
-              aria-label={t("warRoom.composer.attach")}
+              aria-label={t("loomCircle.composer.attach")}
               aria-describedby={uploadsReady ? undefined : `${listId}-attach-help`}
               className="rounded-xl p-2 text-muted enabled:hover:bg-surface-2 enabled:hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -206,8 +206,8 @@ export function Composer({ roomId, agents, agentsLoading, agentsFailed, onSend, 
               onClick={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
               onScroll={syncScroll}
-              placeholder={t("warRoom.placeholder")}
-              aria-label={t("warRoom.composer.label")}
+              placeholder={t("loomCircle.placeholder")}
+              aria-label={t("loomCircle.composer.label")}
               role="combobox"
               aria-expanded={open && options.length > 0}
               aria-controls={open && options.length > 0 ? listId : undefined}
@@ -222,14 +222,14 @@ export function Composer({ roomId, agents, agentsLoading, agentsFailed, onSend, 
             type="button"
             onClick={send}
             disabled={!canSend}
-            aria-label={t("warRoom.send")}
+            aria-label={t("loomCircle.send")}
             className="vl-btn-primary shrink-0 !px-3 !py-2"
           >
             <SendHorizontal size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">{t("warRoom.send")}</span>
+            <span className="hidden sm:inline">{t("loomCircle.send")}</span>
           </button>
         </div>
-        <p className="mt-1.5 hidden px-1 text-[11px] text-muted sm:block">{t("warRoom.composer.hint")}</p>
+        <p className="mt-1.5 hidden px-1 text-[11px] text-muted sm:block">{t("loomCircle.composer.hint")}</p>
       </div>
     </div>
   );

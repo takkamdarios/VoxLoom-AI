@@ -8,7 +8,7 @@ import { Card, PageHeader } from "./primitives";
 
 /** Where each gate sends the user to unblock the capability. Only routes that exist and work. */
 const GATE_ACTIONS: Record<string, { href: string; labelKey: string }> = {
-  approvals: { href: "/war-room", labelKey: "gate.openWarRoom" },
+  approvals: { href: "/loomcircle", labelKey: "gate.openLoomCircle" },
   analytics: { href: "/connections", labelKey: "gate.openConnections" },
   trends: { href: "/connections", labelKey: "gate.openConnections" },
   audience: { href: "/connections", labelKey: "gate.openConnections" },
@@ -19,7 +19,7 @@ const GATE_ACTIONS: Record<string, { href: string; labelKey: string }> = {
   quality: { href: "/approvals", labelKey: "gate.openApprovals" },
   builder: { href: "/agents", labelKey: "gate.openAgents" },
   strategy: { href: "/brand", labelKey: "gate.openBrand" },
-  studio: { href: "/war-room", labelKey: "gate.openWarRoom" },
+  studio: { href: "/loomcircle", labelKey: "gate.openLoomCircle" },
 };
 
 interface RouteGateProps {

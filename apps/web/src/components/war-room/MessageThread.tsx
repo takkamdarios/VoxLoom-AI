@@ -40,10 +40,10 @@ interface Props {
 }
 
 const KIND_KEY: Record<string, string> = {
-  war_room: "warRoom.rail.kindWarRoom",
-  agent_dm: "warRoom.rail.kindDm",
-  project: "warRoom.rail.kindProject",
-  archived: "warRoom.rail.kindArchived",
+  war_room: "loomCircle.rail.kindWarRoom",
+  agent_dm: "loomCircle.rail.kindDm",
+  project: "loomCircle.rail.kindProject",
+  archived: "loomCircle.rail.kindArchived",
 };
 
 export function MessageThread({
@@ -87,7 +87,7 @@ export function MessageThread({
   const rows = useMemo(() => {
     const out: Array<{ kind: "day"; key: string; label: string } | { kind: "msg"; key: string; m: WarRoomMessage }> = [];
     let prev = "";
-    const labels = { today: t("warRoom.thread.today"), yesterday: t("warRoom.thread.yesterday") };
+    const labels = { today: t("loomCircle.thread.today"), yesterday: t("loomCircle.thread.yesterday") };
     for (const m of messages) {
       const dk = dayKey(m.created_at);
       if (dk !== prev) {
@@ -105,11 +105,11 @@ export function MessageThread({
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-surface-2 text-cyan">
           <Bot size={22} aria-hidden="true" />
         </div>
-        <h2 className="text-base font-semibold text-fg">{t("warRoom.thread.selectRoom")}</h2>
-        <p className="max-w-sm text-sm text-muted">{t("warRoom.thread.selectRoomHint")}</p>
+        <h2 className="text-base font-semibold text-fg">{t("loomCircle.thread.selectRoom")}</h2>
+        <p className="max-w-sm text-sm text-muted">{t("loomCircle.thread.selectRoomHint")}</p>
         {onBack && (
           <button type="button" className="vl-btn-ghost md:hidden" onClick={onBack}>
-            <ArrowLeft size={15} aria-hidden="true" /> {t("warRoom.thread.back")}
+            <ArrowLeft size={15} aria-hidden="true" /> {t("loomCircle.thread.back")}
           </button>
         )}
       </div>
@@ -118,13 +118,13 @@ export function MessageThread({
 
   const state = roomState(conversation);
   const stateTone = state === "blocked" ? "danger" : state === "active" ? "emerald" : "neutral";
-  const kindLabel = t(KIND_KEY[conversation.kind] ?? "warRoom.rail.kindWarRoom");
+  const kindLabel = t(KIND_KEY[conversation.kind] ?? "loomCircle.rail.kindWarRoom");
   const liveLabel =
     transport === "sse"
-      ? t("warRoom.thread.liveSse")
+      ? t("loomCircle.thread.liveSse")
       : transport === "poll"
-        ? t("warRoom.thread.livePoll")
-        : t("warRoom.thread.liveOff");
+        ? t("loomCircle.thread.livePoll")
+        : t("loomCircle.thread.liveOff");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -133,7 +133,7 @@ export function MessageThread({
           <button
             type="button"
             onClick={onBack}
-            aria-label={t("warRoom.thread.back")}
+            aria-label={t("loomCircle.thread.back")}
             className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg md:hidden"
           >
             <ArrowLeft size={18} aria-hidden="true" />
@@ -143,16 +143,16 @@ export function MessageThread({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="min-w-0 truncate text-base font-semibold text-fg">{conversation.title}</h2>
             <Badge tone="violet">{kindLabel}</Badge>
-            <Badge tone={stateTone}>{t(`warRoom.rail.state${state[0].toUpperCase()}${state.slice(1)}`)}</Badge>
+            <Badge tone={stateTone}>{t(`loomCircle.rail.state${state[0].toUpperCase()}${state.slice(1)}`)}</Badge>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span>
               {participants.length > 0
-                ? `${t("warRoom.thread.participants", { count: participants.length + 1 })} · ${participants
+                ? `${t("loomCircle.thread.participants", { count: participants.length + 1 })} · ${participants
                     .slice(0, 3)
                     .map((k) => `@${k}`)
                     .join(", ")}${participants.length > 3 ? ` +${participants.length - 3}` : ""}`
-                : t("warRoom.thread.noParticipants")}
+                : t("loomCircle.thread.noParticipants")}
             </span>
             <span className="inline-flex items-center gap-1" title={liveLabel}>
               <span
@@ -170,8 +170,8 @@ export function MessageThread({
           <button
             type="button"
             onClick={onOpenContext}
-            aria-label={t("warRoom.thread.openDetails")}
-            title={t("warRoom.thread.openDetails")}
+            aria-label={t("loomCircle.thread.openDetails")}
+            title={t("loomCircle.thread.openDetails")}
             className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg xl:hidden"
           >
             <PanelRight size={18} aria-hidden="true" />
@@ -192,12 +192,12 @@ export function MessageThread({
       >
         {status === "loading" ? (
           <div className="flex h-full items-center justify-center">
-            <BeaconLoader label={t("warRoom.thread.loading")} />
+            <BeaconLoader label={t("loomCircle.thread.loading")} />
           </div>
         ) : status === "error" ? (
           <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-10 text-center" role="alert">
             <TriangleAlert className="text-danger" size={22} aria-hidden="true" />
-            <p className="text-sm font-semibold text-fg">{t("warRoom.thread.error")}</p>
+            <p className="text-sm font-semibold text-fg">{t("loomCircle.thread.error")}</p>
             {error && <p className="break-words text-xs text-muted">{error}</p>}
             <button type="button" className="vl-btn-ghost !py-1.5" onClick={onRetryLoad}>
               <RotateCcw size={14} aria-hidden="true" /> {t("common.retry")}
@@ -205,9 +205,9 @@ export function MessageThread({
           </div>
         ) : messages.length === 0 ? (
           <div className="mx-auto max-w-md py-10 text-center text-sm text-muted">
-            <p>{t("warRoom.thread.empty")}</p>
+            <p>{t("loomCircle.thread.empty")}</p>
             <p className="mt-2">
-              {t("warRoom.emptyThread")} <code className="text-cyan">{t("warRoom.emptyHint")}</code>
+              {t("loomCircle.emptyThread")} <code className="text-cyan">{t("loomCircle.emptyHint")}</code>
             </p>
           </div>
         ) : (
@@ -274,7 +274,7 @@ function MessageItem({
           <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="mb-0.5 flex items-center gap-2 font-semibold uppercase tracking-wider">
-              {t("warRoom.thread.system")}
+              {t("loomCircle.thread.system")}
               <span className="font-normal normal-case opacity-70">{time}</span>
             </div>
             {m.body && (
@@ -292,9 +292,9 @@ function MessageItem({
   if (role === "agent") {
     const key = m.author_agent_key;
     const agent = key ? agentsByKey.get(key.toLowerCase()) : undefined;
-    const name = m.author_display_name ?? agent?.name ?? (key ? `@${key}` : t("warRoom.thread.agent"));
+    const name = m.author_display_name ?? agent?.name ?? (key ? `@${key}` : t("loomCircle.thread.agent"));
     return (
-      <article className="flex max-w-[92%] gap-2.5" data-role="agent" aria-label={t("warRoom.thread.messageFrom", { name })}>
+      <article className="flex max-w-[92%] gap-2.5" data-role="agent" aria-label={t("loomCircle.thread.messageFrom", { name })}>
         <div
           className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet/40 bg-violet/15 text-violet"
           aria-hidden="true"
@@ -305,7 +305,7 @@ function MessageItem({
           <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-fg">{name}</span>
             <Badge tone="violet" className="uppercase">
-              {t("warRoom.thread.agent")}
+              {t("loomCircle.thread.agent")}
             </Badge>
             <span className="text-muted">{time}</span>
           </div>
@@ -321,12 +321,12 @@ function MessageItem({
   }
 
   const mine = !m.author_user_id || m.author_user_id === currentUserId;
-  const name = m.author_display_name ?? (mine ? currentUserName || t("warRoom.you") : t("warRoom.thread.human"));
+  const name = m.author_display_name ?? (mine ? currentUserName || t("loomCircle.you") : t("loomCircle.thread.human"));
   return (
     <article
       className="ml-auto flex max-w-[92%] flex-row-reverse gap-2.5"
       data-role="human"
-      aria-label={t("warRoom.thread.messageFrom", { name })}
+      aria-label={t("loomCircle.thread.messageFrom", { name })}
     >
       <div
         className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan/40 bg-cyan/15 text-cyan"
@@ -344,7 +344,7 @@ function MessageItem({
         <div className="mb-1 flex flex-wrap items-center justify-end gap-2 text-xs">
           <span className="text-muted">{time}</span>
           <Badge tone="cyan" className="uppercase">
-            {t("warRoom.thread.human")}
+            {t("loomCircle.thread.human")}
           </Badge>
           <span className="font-semibold text-fg">{name}</span>
         </div>
@@ -353,15 +353,15 @@ function MessageItem({
         </p>
         {(sending || failed) && (
           <div className="mt-1.5 flex items-center justify-end gap-2 text-xs">
-            {sending && <span className="text-muted">{t("warRoom.thread.sending")}</span>}
+            {sending && <span className="text-muted">{t("loomCircle.thread.sending")}</span>}
             {failed && (
               <>
-                <span className="font-medium text-danger">{t("warRoom.thread.failed")}</span>
+                <span className="font-medium text-danger">{t("loomCircle.thread.failed")}</span>
                 <button type="button" className="inline-flex items-center gap-1 text-cyan hover:underline" onClick={() => onRetrySend(m)}>
-                  <RotateCcw size={12} aria-hidden="true" /> {t("warRoom.thread.retry")}
+                  <RotateCcw size={12} aria-hidden="true" /> {t("loomCircle.thread.retry")}
                 </button>
                 <button type="button" className="inline-flex items-center gap-1 text-muted hover:text-fg" onClick={() => onDiscard(m)}>
-                  <X size={12} aria-hidden="true" /> {t("warRoom.thread.discard")}
+                  <X size={12} aria-hidden="true" /> {t("loomCircle.thread.discard")}
                 </button>
               </>
             )}
