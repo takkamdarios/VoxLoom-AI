@@ -4,6 +4,7 @@ import type {
   ConnectOptions,
   Connection,
   ConnectionAction,
+  ProviderCredentialsResult,
   CreatorProfile,
   CreatorProfileInput,
   LoginInput,
@@ -199,6 +200,17 @@ export const api = {
     apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/refresh`, { method: "POST", workspaceId }),
   connectionsDisconnect: (id: string, workspaceId?: string) =>
     apiFetch<ConnectionAction>(`/connections/${encodeURIComponent(id)}/disconnect`, { method: "POST", workspaceId }),
+  connectionsSaveCredentials: (providerKey: string, fields: Record<string, string>, workspaceId?: string) =>
+    apiFetch<ProviderCredentialsResult>(`/connections/${encodeURIComponent(providerKey)}/credentials`, {
+      method: "PUT",
+      body: { fields },
+      workspaceId,
+    }),
+  connectionsClearCredentials: (providerKey: string, workspaceId?: string) =>
+    apiFetch<ProviderCredentialsResult>(`/connections/${encodeURIComponent(providerKey)}/credentials`, {
+      method: "DELETE",
+      workspaceId,
+    }),
 
   // war room
   conversations: (workspaceId?: string, signal?: AbortSignal) =>

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -11,6 +10,7 @@ import httpx
 
 from app.models.connection import ConnectionStatus as S
 from app.providers.base import MODE_LIVE, AccountSnapshot, AdapterResult, ProviderSpec
+from app.services.provider_creds import get_cred
 
 AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -30,11 +30,11 @@ DEFAULT_SCOPES = " ".join(
 
 
 def _client_id() -> str:
-    return (os.environ.get("GOOGLE_CLIENT_ID") or os.environ.get("YOUTUBE_CLIENT_ID") or "").strip()
+    return get_cred("GOOGLE_CLIENT_ID") or get_cred("YOUTUBE_CLIENT_ID")
 
 
 def _client_secret() -> str:
-    return (os.environ.get("GOOGLE_CLIENT_SECRET") or os.environ.get("YOUTUBE_CLIENT_SECRET") or "").strip()
+    return get_cred("GOOGLE_CLIENT_SECRET") or get_cred("YOUTUBE_CLIENT_SECRET")
 
 
 def build_authorize_url(*, redirect_uri: str, state: str, code_challenge: str, scopes: str = DEFAULT_SCOPES) -> str:

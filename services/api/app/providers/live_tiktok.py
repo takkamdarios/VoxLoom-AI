@@ -7,7 +7,6 @@ User info: https://open.tiktokapis.com/v2/user/info/
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -16,24 +15,25 @@ import httpx
 
 from app.models.connection import ConnectionStatus as S
 from app.providers.base import MODE_LIVE, AccountSnapshot, AdapterResult, ProviderSpec
+from app.services.provider_creds import get_cred
 
 AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
 USER_INFO_URL = "https://open.tiktokapis.com/v2/user/info/"
 REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/"
 
-# Read-only first. Posting scopes are intentionally omitted until EXTERNAL_WRITES_ENABLED + review.
-DEFAULT_SCOPES = "user.info.basic,video.list"
+# Read-only first. user.info.profile unlocks username; posting scopes omitted until EXTERNAL_WRITES_ENABLED.
+DEFAULT_SCOPES = "user.info.basic,user.info.profile,video.list"
 
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 
 def _client_key() -> str:
-    return (os.environ.get("TIKTOK_CLIENT_KEY") or "").strip()
+    return get_cred("TIKTOK_CLIENT_KEY")
 
 
 def _client_secret() -> str:
-    return (os.environ.get("TIKTOK_CLIENT_SECRET") or "").strip()
+    return get_cred("TIKTOK_CLIENT_SECRET")
 
 
 def credentials_configured() -> bool:

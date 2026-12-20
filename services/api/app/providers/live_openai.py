@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 
 import httpx
 
 from app.models.connection import ConnectionStatus as S
 from app.providers.base import MODE_LIVE, AccountSnapshot, AdapterResult, ProviderSpec
+from app.services.provider_creds import get_cred
 
 HTTP_TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 
 def _api_key() -> str:
-    return (os.environ.get("OPENAI_API_KEY") or "").strip()
+    return get_cred("OPENAI_API_KEY")
 
 
 def _base_url() -> str:
-    return (os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+    return (get_cred("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
 
 
 def verify_api_key() -> tuple[bool, str, str | None]:

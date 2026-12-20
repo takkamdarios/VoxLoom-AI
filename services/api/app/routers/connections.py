@@ -41,6 +41,7 @@ from app.providers.oauth_flow import (
 )
 from app.services.alerts import safe_emit_alert
 from app.services.oauth import consume_oauth_state, create_oauth_state
+from app.services import provider_creds
 from app.services.qa_guards import assert_connection_mocks_allowed
 from app.services import token_vault
 from app.tenancy import assert_role, workspace_from_header
@@ -93,6 +94,12 @@ class ConnectionOut(BaseModel):
     missing_credentials: list[str] = []
     live_adapter_ready: bool = False
     live_connect_available: bool = False
+    # True when workspace UI (or env) has the app/API credentials needed to Connect.
+    credentials_configured: bool = False
+    # UI form fields for Configure (never includes secret values). Empty for social OAuth.
+    credential_fields: list[dict[str, Any]] = []
+    # Owner/admin Platform apps setup fields (names only). Influencer UI ignores these.
+    platform_oauth_fields: list[dict[str, Any]] = []
     profile_url: str | None = None
     granted_scopes: list[str] = []
     metadata: dict[str, Any] = {}
@@ -114,20 +121,39 @@ class ConnectionActionOut(BaseModel):
     authorization_url: str | None = None
 
 
+class ProviderCredentialsIn(BaseModel):
+    """Operator-supplied app/API credentials from the Connections UI. Values never echoed back."""
+
+    fields: dict[str, str]
+
+
+class ProviderCredentialsOut(BaseModel):
+    ok: bool
+    provider_key: str
+    configured_keys: list[str]
+    missing_credentials: list[str]
+    live_connect_available: bool
+    message: str
+
+
 def _utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def _setup_flags(provider_key: str) -> tuple[list[str], bool, bool]:
-    missing = missing_live_credentials(provider_key)
+def _setup_flags(db: Session, workspace_id: uuid.UUID, provider_key: str) -> tuple[list[str], bool, bool, bool]:
+    resolved = provider_creds.resolve_credentials(db, workspace_id, provider_key)
+    missing = missing_live_credentials(provider_key, resolved=resolved)
     adapter_ready = live_adapter_available(provider_key)
-    return missing, adapter_ready, adapter_ready and not missing
+    configured = adapter_ready and not missing
+    return missing, adapter_ready, configured, configured
 
 
-def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> ConnectionOut:
-    missing, adapter_ready, connectable = _setup_flags(spec.key)
+def _to_out(db: Session, workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> ConnectionOut:
+    missing, adapter_ready, configured, connectable = _setup_flags(db, workspace_id, spec.key)
+    fields = provider_creds.field_schema(spec.key)
+    platform_fields = provider_creds.platform_oauth_schema(spec.key)
     if row is None:
         return ConnectionOut(
             id=None, workspace_id=workspace_id, provider_key=spec.key, group=spec.group, name=spec.name,
@@ -135,7 +161,9 @@ def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> Con
             status=ConnectionStatus.disconnected.value, capabilities=[], last_verified_at=None, last_error=None,
             expires_at=None, is_mock=False, mode=None, live_usable=False, qa_run_id=None,
             has_token_ref=False, missing_credentials=missing, live_adapter_ready=adapter_ready,
-            live_connect_available=connectable, profile_url=None, granted_scopes=[], metadata={},
+            live_connect_available=connectable, credentials_configured=configured,
+            credential_fields=fields, platform_oauth_fields=platform_fields,
+            profile_url=None, granted_scopes=[], metadata={},
             created_at=None, updated_at=None,
         )
     meta = dict(row.metadata_json or {})
@@ -152,6 +180,7 @@ def _to_out(workspace_id: uuid.UUID, spec, row: ConnectionAccount | None) -> Con
         last_health_ping_ms=row.last_health_ping_ms, last_health_checked_at=_utc(row.last_health_checked_at),
         last_health_category=row.last_health_category,
         missing_credentials=missing, live_adapter_ready=adapter_ready, live_connect_available=connectable,
+        credentials_configured=configured, credential_fields=fields, platform_oauth_fields=platform_fields,
         profile_url=row.profile_url or meta.get("profile_url"),
         granted_scopes=list(row.granted_scopes or meta.get("granted_scopes") or []),
         metadata=meta,
@@ -234,11 +263,13 @@ def _apply(row: ConnectionAccount, result: AdapterResult, *, is_connect: bool = 
     row.metadata_json = {**(row.metadata_json or {}), **result.metadata, "last_mode": result.mode}
 
 
-def _action_out(workspace_id: uuid.UUID, row: ConnectionAccount, result: AdapterResult) -> ConnectionActionOut:
+def _action_out(
+    db: Session, workspace_id: uuid.UUID, row: ConnectionAccount, result: AdapterResult
+) -> ConnectionActionOut:
     spec = PROVIDER_INDEX[row.provider_key.value]
     return ConnectionActionOut(
         ok=result.ok, mode=result.mode, message=result.message, transitions=list(result.transitions),
-        connection=_to_out(workspace_id, spec, row),
+        connection=_to_out(db, workspace_id, spec, row),
     )
 
 
@@ -313,9 +344,90 @@ def list_connections(db: Session = Depends(get_db), ctx=Depends(workspace_from_h
     for spec in PROVIDERS:
         provider_rows = sorted(by_provider.get(spec.key, []), key=lambda r: r.account_ref)
         if not provider_rows:
-            out.append(_to_out(workspace.id, spec, None))
-        out.extend(_to_out(workspace.id, spec, r) for r in provider_rows)
+            out.append(_to_out(db, workspace.id, spec, None))
+        out.extend(_to_out(db, workspace.id, spec, r) for r in provider_rows)
     return out
+
+
+PLATFORM_SETUP_ROLES = {Role.owner, Role.admin}
+
+
+@router.put("/{provider_key}/credentials", response_model=ProviderCredentialsOut)
+def put_provider_credentials(
+    provider_key: str,
+    body: ProviderCredentialsIn,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ProviderCredentialsOut:
+    """Save app/API credentials from the Connections UI (encrypted). Values are never returned.
+
+    Social OAuth app IDs/secrets: owner/admin Platform setup only (creators still only click Connect).
+    BYOK providers (OpenAI, etc.): any mutate role.
+    """
+    workspace, membership = ctx
+    if provider_key not in PROVIDER_INDEX:
+        raise HTTPException(status_code=404, detail=f"Unknown provider '{provider_key}'")
+    if provider_key == "in_app":
+        raise HTTPException(status_code=422, detail="In-app does not require credentials")
+
+    is_platform = provider_key in provider_creds.OAUTH_PLATFORM_PROVIDERS
+    if is_platform:
+        assert_role(membership, PLATFORM_SETUP_ROLES)
+        if not provider_creds.PLATFORM_OAUTH_FIELDS.get(provider_key):
+            raise HTTPException(status_code=422, detail="This provider does not accept platform OAuth credentials")
+    else:
+        assert_role(membership, MUTATE_ROLES)
+        if not provider_creds.PROVIDER_FIELDS.get(provider_key):
+            raise HTTPException(status_code=422, detail="This provider does not accept UI credentials")
+
+    try:
+        provider_creds.save_credentials(
+            db,
+            workspace.id,
+            provider_key,
+            body.fields or {},
+            allow_platform_oauth=is_platform,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    missing = provider_creds.missing_credentials(db, workspace.id, provider_key)
+    keys = provider_creds.configured_field_keys(db, workspace.id, provider_key)
+    return ProviderCredentialsOut(
+        ok=not missing,
+        provider_key=provider_key,
+        configured_keys=keys,
+        missing_credentials=missing,
+        live_connect_available=live_adapter_available(provider_key) and not missing,
+        message=(
+            f"{PROVIDER_INDEX[provider_key].name} credentials saved. You can Connect now."
+            if not missing
+            else f"Saved, but still missing: {', '.join(missing)}"
+        ),
+    )
+
+
+@router.delete("/{provider_key}/credentials", response_model=ProviderCredentialsOut)
+def delete_provider_credentials(
+    provider_key: str,
+    db: Session = Depends(get_db),
+    ctx=Depends(workspace_from_header),
+) -> ProviderCredentialsOut:
+    workspace, membership = ctx
+    assert_role(membership, MUTATE_ROLES)
+    if provider_key not in PROVIDER_INDEX:
+        raise HTTPException(status_code=404, detail=f"Unknown provider '{provider_key}'")
+    provider_creds.clear_credentials(db, workspace.id, provider_key)
+    db.commit()
+    missing = provider_creds.missing_credentials(db, workspace.id, provider_key)
+    return ProviderCredentialsOut(
+        ok=True,
+        provider_key=provider_key,
+        configured_keys=[],
+        missing_credentials=missing,
+        live_connect_available=False,
+        message=f"{PROVIDER_INDEX[provider_key].name} workspace credentials cleared.",
+    )
 
 
 @router.post("/{provider_key}/connect", response_model=ConnectionActionOut)
@@ -336,7 +448,8 @@ def connect(
     if body.mode == "live":
         if body.simulate:
             raise HTTPException(status_code=422, detail="simulate is only valid for mock mode")
-        missing = missing_live_credentials(provider_key)
+        resolved = provider_creds.resolve_credentials(db, workspace.id, provider_key)
+        missing = missing_live_credentials(provider_key, resolved=resolved)
         if missing:
             raise HTTPException(
                 status_code=503,
@@ -344,7 +457,7 @@ def connect(
                     "code": "BLOCKED_EXTERNAL",
                     "provider_key": provider_key,
                     "message": (
-                        f"Live {spec.name} connection is blocked: required credentials are not configured. "
+                        f"Live {spec.name} connection is blocked: configure credentials in Connections first. "
                         "No connection was created."
                     ),
                     "missing_credentials": missing,
@@ -365,50 +478,50 @@ def connect(
         )
         row.qa_run_id = body.qa_run_id
 
-        # OAuth providers: create state/PKCE and return authorization_url for the UI to redirect.
-        if getattr(live_adapter, "requires_oauth", False):
-            if provider_key not in OAUTH_PROVIDERS:
-                raise HTTPException(
-                    status_code=501,
-                    detail={
-                        "code": "LIVE_NOT_IMPLEMENTED",
-                        "provider_key": provider_key,
-                        "message": f"OAuth for {spec.name} is not implemented yet.",
-                    },
+        with provider_creds.bind_credentials(resolved):
+            if getattr(live_adapter, "requires_oauth", False):
+                if provider_key not in OAUTH_PROVIDERS:
+                    raise HTTPException(
+                        status_code=501,
+                        detail={
+                            "code": "LIVE_NOT_IMPLEMENTED",
+                            "provider_key": provider_key,
+                            "message": f"OAuth for {spec.name} is not implemented yet.",
+                        },
+                    )
+                scopes = getattr(live_adapter, "default_scopes", "")
+                redirect_uri = _oauth_redirect_uri(provider_key)
+                state_row, challenge = create_oauth_state(
+                    db,
+                    provider_key=provider_key,
+                    workspace_id=workspace.id,
+                    user_id=membership.user_id,
+                    redirect_uri=redirect_uri,
+                    scopes=scopes,
+                    pkce_mode=pkce_mode_for(provider_key),
                 )
-            scopes = getattr(live_adapter, "default_scopes", "")
-            redirect_uri = _oauth_redirect_uri(provider_key)
-            state_row, challenge = create_oauth_state(
-                db,
-                provider_key=provider_key,
-                workspace_id=workspace.id,
-                user_id=membership.user_id,
-                redirect_uri=redirect_uri,
-                scopes=scopes,
-                pkce_mode=pkce_mode_for(provider_key),
-            )
-            auth_url = build_authorize_url(
-                provider_key,
-                redirect_uri=redirect_uri,
-                state=state_row.state,
-                code_challenge=challenge,
-                scopes=scopes,
-            )
+                auth_url = build_authorize_url(
+                    provider_key,
+                    redirect_uri=redirect_uri,
+                    state=state_row.state,
+                    code_challenge=challenge,
+                    scopes=scopes,
+                )
+                result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
+                _apply(row, result, is_connect=True)
+                db.commit()
+                db.refresh(row)
+                out = _action_out(db, workspace.id, row, result)
+                out.authorization_url = auth_url
+                return out
+
             result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
             _apply(row, result, is_connect=True)
             db.commit()
             db.refresh(row)
-            out = _action_out(workspace.id, row, result)
-            out.authorization_url = auth_url
+            out = _action_out(db, workspace.id, row, result)
+            _emit_connection_alert(db, workspace.id, row, event="connected", ok=result.ok, message=result.message)
             return out
-
-        result = live_adapter.connect(spec, LIVE_ACCOUNT_REF, None)
-        _apply(row, result, is_connect=True)
-        db.commit()
-        db.refresh(row)
-        out = _action_out(workspace.id, row, result)
-        _emit_connection_alert(db, workspace.id, row, event="connected", ok=result.ok, message=result.message)
-        return out
 
     # Explicit mock path (QA / tests only — product UI does not call this).
     row = (
@@ -433,7 +546,7 @@ def connect(
     _apply(row, result, is_connect=True)
     db.commit()
     db.refresh(row)
-    out = _action_out(workspace.id, row, result)
+    out = _action_out(db, workspace.id, row, result)
     _emit_connection_alert(db, workspace.id, row, event="connected", ok=result.ok, message=result.message)
     return out
 
@@ -466,14 +579,16 @@ def oauth_callback(
     if adapter is None or not hasattr(adapter, "complete_from_tokens"):
         return _web_connections_redirect(oauth="error", provider=provider_key, reason="adapter_missing")
 
+    resolved = provider_creds.resolve_credentials(db, oauth_row.workspace_id, provider_key)
     try:
-        token_payload = exchange_code(
-            provider_key,
-            code=code,
-            redirect_uri=oauth_row.redirect_uri,
-            code_verifier=oauth_row.code_verifier,
-        )
-        identity = fetch_identity(provider_key, token_payload["access_token"])
+        with provider_creds.bind_credentials(resolved):
+            token_payload = exchange_code(
+                provider_key,
+                code=code,
+                redirect_uri=oauth_row.redirect_uri,
+                code_verifier=oauth_row.code_verifier,
+            )
+            identity = fetch_identity(provider_key, token_payload["access_token"])
     except Exception as exc:  # noqa: BLE001 — surface provider errors to the UI, never leak tokens
         db.commit()  # persist consumed state even on failure (anti-replay)
         return _web_connections_redirect(
@@ -613,10 +728,12 @@ def test_connection(
     if body and body.simulate and not row.is_mock:
         raise HTTPException(status_code=422, detail="simulate is only valid for mock connections")
     started = time.perf_counter()
-    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
-        result = _oauth_probe(db, row)
-    else:
-        result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
+    resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
+    with provider_creds.bind_credentials(resolved):
+        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+            result = _oauth_probe(db, row)
+        else:
+            result = _adapter_for(row).test(_snapshot(row), body.simulate if body else None)
     ping_ms = max(0, math.ceil((time.perf_counter() - started) * 1000))
     checked_at = datetime.now(UTC)
     category = _health_category(result)
@@ -626,7 +743,7 @@ def test_connection(
     row.last_health_category = category
     db.commit()
     db.refresh(row)
-    out = _action_out(workspace.id, row, result)
+    out = _action_out(db, workspace.id, row, result)
     out.ping_ms, out.checked_at, out.category = ping_ms, checked_at, category
     if category != "ok" and row.status not in (ConnectionStatus.disconnected, ConnectionStatus.connecting):
         _emit_connection_alert(
@@ -644,14 +761,16 @@ def refresh_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
-    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
-        result = _oauth_probe(db, row)
-    else:
-        result = _adapter_for(row).refresh(_snapshot(row))
+    resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
+    with provider_creds.bind_credentials(resolved):
+        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+            result = _oauth_probe(db, row)
+        else:
+            result = _adapter_for(row).refresh(_snapshot(row))
     _apply(row, result)
     db.commit()
     db.refresh(row)
-    return _action_out(workspace.id, row, result)
+    return _action_out(db, workspace.id, row, result)
 
 
 @router.post("/{connection_id}/disconnect", response_model=ConnectionActionOut)
@@ -663,20 +782,22 @@ def disconnect_connection(
     workspace, membership = ctx
     assert_role(membership, MUTATE_ROLES)
     row = _get_account(db, workspace.id, connection_id)
-    if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
-        secret = token_vault.load_secret(db, row.id)
-        if secret and secret.get("access_token"):
-            try:
-                revoke_token(row.provider_key.value, secret["access_token"])
-            except Exception:  # noqa: BLE001 — best-effort revoke
-                pass
-        token_vault.clear_secret(db, row.id)
-    result = _adapter_for(row).disconnect(_snapshot(row))
+    resolved = provider_creds.resolve_credentials(db, workspace.id, row.provider_key.value)
+    with provider_creds.bind_credentials(resolved):
+        if not row.is_mock and row.provider_key.value in OAUTH_PROVIDERS:
+            secret = token_vault.load_secret(db, row.id)
+            if secret and secret.get("access_token"):
+                try:
+                    revoke_token(row.provider_key.value, secret["access_token"])
+                except Exception:  # noqa: BLE001 — best-effort revoke
+                    pass
+            token_vault.clear_secret(db, row.id)
+        result = _adapter_for(row).disconnect(_snapshot(row))
     _apply(row, result)
     row.profile_url = None
     row.granted_scopes = None
     db.commit()
     db.refresh(row)
-    out = _action_out(workspace.id, row, result)
+    out = _action_out(db, workspace.id, row, result)
     _emit_connection_alert(db, workspace.id, row, event="disconnected", ok=result.ok, message=result.message)
     return out

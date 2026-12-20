@@ -35,15 +35,24 @@ The product UI offers **Connect** for the live path only. Simulated “mock conn
 | Email | SMTP login | `SMTP_HOST`, `SMTP_USERNAME`/`SMTP_USER`, `SMTP_PASSWORD` | Login verify |
 | In-app | Local | _(none)_ | Alerts center delivery |
 
-Without credentials → Connect returns `BLOCKED_EXTERNAL` and lists missing env **names** only.
+Without credentials → Connect is unavailable until configured in the UI (or via optional server env fallback).
 
 ## How Connections Center behaves
 
-1. Operator opens **Connections**.  
-2. Sees the provider catalog (social / intelligence / media / notifications).  
-3. Chooses **Connect** → live OAuth redirect or server-side credential verify.  
-4. Without credentials → honest **blocked** response; nothing is marked connected.  
-5. **Test connection** runs a measured health ping when a real connection exists.
+**For creators / influencers (social):**  
+1. Open **Connections**.  
+2. Click **Connect** on TikTok / Instagram / Facebook / YouTube.  
+3. Sign in on the provider page and approve access.  
+No Client Key / App Secret — those belong to the VoxLoom install, not the creator.
+
+**For API keys (OpenAI, Runway, …):**  
+1. Click **Add key**, paste the key (encrypted per workspace).  
+2. Connect verifies it.
+
+**For the person deploying VoxLoom:**  
+Register official Login Kit / Meta / Google apps once and put `TIKTOK_*`, `META_*`, `GOOGLE_*` in `services/api/.env` (or a secret store). After that, every creator only uses one-click Connect.
+
+**Test connection** runs a measured health ping when a real connection exists.
 
 ## Enabling OAuth providers
 

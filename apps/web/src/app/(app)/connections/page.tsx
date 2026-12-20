@@ -6,10 +6,13 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BeaconLoader } from "@/components/brand/BeaconLoader";
+import { ConfigureCredentialsModal } from "@/components/connections/ConfigureCredentialsModal";
 import { ConnectingBeacon } from "@/components/connections/ConnectingBeacon";
+import { PlatformAppsModal } from "@/components/connections/PlatformAppsModal";
 import { ProviderBrandIcon } from "@/components/connections/ProviderBrandIcon";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Badge, Card, ErrorState, PageHeader } from "@/components/ui/primitives";
+import { useAuth } from "@/lib/auth-context";
 import { ApiError, api } from "@/lib/api";
 import {
   hasConnectionRecord,
@@ -20,9 +23,12 @@ import {
   type StatusTone,
 } from "@/lib/connection-status";
 import { useLocale, useT } from "@/lib/i18n/locale-context";
+import { credentialFieldsFor, isOAuthOneClick, missingCredentialNames } from "@/lib/provider-credentials";
 import { externalProfileUrl } from "@/lib/provider-brand";
 import type { Connection, ConnectionAction } from "@/lib/types";
 import { useApiResource } from "@/lib/use-api-resource";
+
+const PLATFORM_SETUP_ROLES = new Set(["owner", "admin"]);
 
 const GROUPS = ["social", "intelligence", "media", "notifications"] as const;
 
@@ -81,6 +87,7 @@ export default function ConnectionsPage() {
 function ConnectionsPanel() {
   const t = useT();
   const { locale } = useLocale();
+  const { workspace } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data, error, loading, reload } = useApiResource((ws, signal) => api.connections(ws, signal));
@@ -89,6 +96,10 @@ function ConnectionsPanel() {
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [overrides, setOverrides] = useState<Record<string, Connection>>({});
   const [health, setHealth] = useState<Record<string, Health>>({});
+  const [platformOpen, setPlatformOpen] = useState(false);
+  const [platformBusy, setPlatformBusy] = useState(false);
+  const [platformError, setPlatformError] = useState<string | null>(null);
+  const canSetupPlatform = PLATFORM_SETUP_ROLES.has((workspace?.role ?? "").toLowerCase());
 
   const dateFmt = useMemo(
     () => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }),
@@ -189,28 +200,58 @@ function ConnectionsPanel() {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
 
-  // One card per provider: the API returns a virtual (id = null) row for never-connected providers.
+  // One card per provider: the API returns a virtual (id = null) row for never-connected catalog rows.
   const rows = data.map((c) => overrides[stateKey(c)] ?? overrides[`catalog:${c.provider_key}`] ?? c);
+  const socialRows = rows.filter((c) => c.group === "social" && isOAuthOneClick(c.provider_key));
 
   return (
     <>
       <ConnectingBeacon busy={beacon !== null} tagline={t("connections.beacon.tagline")} label={beacon?.label ?? ""} />
       <PageHeader title={t("connections.title")} description={t("connections.subtitle")} />
 
-      <div className="space-y-8">
+      <div className="space-y-10">
         {GROUPS.map((group) => {
           const items = rows.filter((c) => c.group === group);
           if (items.length === 0) return null;
+          const socialPending =
+            group === "social" &&
+            items.some(
+              (c) =>
+                !IN_PROGRESS_OR_ACTIVE.has(c.status) &&
+                !isMockAuthorized(c.status) &&
+                !c.live_connect_available &&
+                isOAuthOneClick(c.provider_key),
+            );
           return (
             <section key={group} aria-labelledby={`conn-${group}`}>
-              <div className="mb-3 flex items-center gap-3">
+              <div className="mb-4 flex items-center gap-3">
                 <h2 id={`conn-${group}`} className="text-sm font-semibold uppercase tracking-[0.16em] text-violet">
                   {t(`connections.group.${group}`)}
                 </h2>
-                <span className="text-xs text-muted">{items.length}</span>
+                <span className="text-xs tabular-nums text-muted">{items.length}</span>
                 <span className="h-px flex-1 bg-border" aria-hidden="true" />
               </div>
-              <div className="grid gap-4 md:grid-cols-2">
+              {socialPending && (
+                <div
+                  className="mb-4 flex flex-col gap-3 rounded-xl border border-line bg-surface-2/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  role="status"
+                >
+                  <p className="text-sm text-muted">{t("connections.platformSectionPending")}</p>
+                  {canSetupPlatform && (
+                    <button
+                      type="button"
+                      className="vl-btn-primary shrink-0 !py-1.5 !text-xs"
+                      onClick={() => {
+                        setPlatformError(null);
+                        setPlatformOpen(true);
+                      }}
+                    >
+                      {t("connections.platformSetupCta")}
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="grid auto-rows-fr gap-4 sm:grid-cols-2">
                 {items.map((c) => (
                   <ConnectionCard
                     key={c.provider_key}
@@ -229,6 +270,38 @@ function ConnectionsPanel() {
           );
         })}
       </div>
+
+      <PlatformAppsModal
+        open={platformOpen}
+        providers={socialRows}
+        busy={platformBusy}
+        error={platformError}
+        onClose={() => setPlatformOpen(false)}
+        onSave={async (providerKey, fields) => {
+          setPlatformBusy(true);
+          setPlatformError(null);
+          try {
+            const res = await api.connectionsSaveCredentials(providerKey, fields);
+            await reload();
+            setNotices((n) => ({
+              ...n,
+              [`catalog:${providerKey}`]: {
+                tone: "ok",
+                text: t("connections.platformSetupSaved", {
+                  provider: socialRows.find((c) => c.provider_key === providerKey)?.name ?? providerKey,
+                }),
+              },
+            }));
+            if (!res.live_connect_available && res.missing_credentials?.length) {
+              setPlatformError(t("connections.blockedMissing", { names: res.missing_credentials.join(", ") }));
+            }
+          } catch (err) {
+            setPlatformError(err instanceof ApiError ? err.message : t("connections.requestFailed"));
+          } finally {
+            setPlatformBusy(false);
+          }
+        }}
+      />
     </>
   );
 }
@@ -250,8 +323,11 @@ function ConnectionCard({
   notice?: Notice;
   health?: Health;
   onAction: (provider: Connection, action: string, fn: () => Promise<ConnectionAction>) => Promise<void>;
-  onAfter: () => void;
+  onAfter: () => void | Promise<unknown>;
 }) {
+  const [configureOpen, setConfigureOpen] = useState(false);
+  const [credBusy, setCredBusy] = useState(false);
+  const [credError, setCredError] = useState<string | null>(null);
   const key = conn.provider_key;
   const uiKey = conn.id ?? `catalog:${conn.provider_key}`;
   const working = busy !== null;
@@ -268,6 +344,10 @@ function ConnectionCard({
     ? dateFmt.format(new Date(conn.last_verified_at))
     : t("connections.neverVerified");
   const profileUrl = externalProfileUrl(conn);
+  const credFields = credentialFieldsFor(conn);
+  const oauthOneClick = isOAuthOneClick(key);
+  const needsConfigure = canConnect && !conn.live_connect_available && credFields.length > 0 && !oauthOneClick;
+  const platformPending = canConnect && !conn.live_connect_available && oauthOneClick;
 
   const ping = health ?? (conn.last_health_ping_ms != null || conn.last_health_category
     ? {
@@ -282,143 +362,158 @@ function ConnectionCard({
     onAfter();
   };
 
+  const openConfigure = () => {
+    setCredError(null);
+    setConfigureOpen(true);
+  };
+
   return (
+    <>
     <Card
       className={clsx(
-        "relative flex items-start gap-4 p-5 focus-within:z-20",
+        "relative flex h-full flex-col gap-4 p-5 focus-within:z-20",
         hasRecord && !connected && tone === "danger" && "border-danger/30",
         hasRecord && !connected && tone === "amber" && "border-amber/30",
       )}
       as="article"
     >
-      <ProviderBrandIcon providerKey={key} name={conn.name} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{conn.name}</h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {leftoverMock && (
-              <Badge tone="amber" className="uppercase">
-                <span title={t("connections.testOnlyHelp")}>{t("connections.legacyMock")}</span>
+      <div className="flex min-h-0 flex-1 items-start gap-4">
+        <ProviderBrandIcon providerKey={key} name={conn.name} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="font-semibold leading-tight">{conn.name}</h3>
+              {conn.note && <p className="mt-1 text-sm text-muted">{conn.note}</p>}
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {platformPending && (
+                <Badge tone="neutral">{t("connections.platformNotReady")}</Badge>
+              )}
+              {leftoverMock && (
+                <Badge tone="amber" className="uppercase">
+                  <span title={t("connections.testOnlyHelp")}>{t("connections.legacyMock")}</span>
+                </Badge>
+              )}
+              <Badge tone={tone}>
+                {hasRecord && <span className={clsx("h-1.5 w-1.5 rounded-full", DOT[tone])} aria-hidden="true" />}
+                {t(`connections.status.${conn.status}`)}
               </Badge>
-            )}
-            <Badge tone={tone}>
-              {hasRecord && <span className={clsx("h-1.5 w-1.5 rounded-full", DOT[tone])} aria-hidden="true" />}
-              {t(`connections.status.${conn.status}`)}
-            </Badge>
-            {hasRecord && id && (
-              <Dropdown
-                label={t("connections.actionsFor", { provider: conn.name })}
-                panelClassName="w-52 !min-w-0"
-                trigger={({ toggle, open }) => (
-                  <button
-                    type="button"
-                    onClick={toggle}
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    aria-label={t("connections.actionsFor", { provider: conn.name })}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border bg-surface-2/60 text-muted transition hover:text-fg"
-                  >
-                    <Ellipsis size={15} aria-hidden="true" />
-                  </button>
-                )}
-              >
-                {(close) => (
-                  <div className="flex flex-col">
-                    <MenuButton
-                      icon={<Activity size={14} aria-hidden="true" />}
-                      disabled={working}
-                      onClick={() => {
-                        close();
-                        void go("test", () => api.connectionsTest(id));
-                      }}
+              {hasRecord && id && (
+                <Dropdown
+                  label={t("connections.actionsFor", { provider: conn.name })}
+                  panelClassName="w-52 !min-w-0"
+                  trigger={({ toggle, open }) => (
+                    <button
+                      type="button"
+                      onClick={toggle}
+                      aria-haspopup="menu"
+                      aria-expanded={open}
+                      aria-label={t("connections.actionsFor", { provider: conn.name })}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border bg-surface-2/60 text-muted transition hover:text-fg"
                     >
-                      {t("connections.test")}
-                    </MenuButton>
-                    <MenuButton
-                      icon={<RefreshCw size={14} aria-hidden="true" />}
-                      disabled={working}
-                      onClick={() => {
-                        close();
-                        void go("refresh", () => api.connectionsRefresh(id));
-                      }}
-                    >
-                      {t("connections.sync")}
-                    </MenuButton>
-                    <Link
-                      href={`/permissions?connection=${encodeURIComponent(id)}`}
-                      role="menuitem"
-                      onClick={close}
-                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition hover:bg-bg/60"
-                    >
-                      <KeyRound size={14} aria-hidden="true" /> {t("connections.permissions")}
-                    </Link>
-                    <MenuButton
-                      danger
-                      icon={<Unplug size={14} aria-hidden="true" />}
-                      disabled={working}
-                      onClick={() => {
-                        close();
-                        void go("disconnect", () => api.connectionsDisconnect(id));
-                      }}
-                    >
-                      {t("connections.disconnect")}
-                    </MenuButton>
-                  </div>
-                )}
-              </Dropdown>
-            )}
-          </div>
-        </div>
-        {conn.note && <p className="mt-1.5 text-sm text-muted">{conn.note}</p>}
-
-        {hasRecord && (
-          <dl className="mt-3 space-y-1.5 text-xs">
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-muted">{t("connections.capabilities")}:</dt>
-              <dd className="flex flex-wrap gap-1">
-                {conn.capabilities.length === 0 ? (
-                  <span className="text-muted">{t("connections.noCapabilities")}</span>
-                ) : (
-                  conn.capabilities.map((cap) => (
-                    <Badge key={cap} tone="neutral">
-                      {prettyCapability(cap)}
-                    </Badge>
-                  ))
-                )}
-              </dd>
-            </div>
-            <div className="flex gap-x-2">
-              <dt className="text-muted">{t("connections.lastVerified")}:</dt>
-              <dd className="text-fg">{verifiedLabel}</dd>
-            </div>
-            {ping && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="connection-health">
-                <dt className="text-muted">{t("connections.health.label")}:</dt>
-                <dd className="flex flex-wrap items-center gap-1.5 text-fg">
-                  {ping.ping_ms != null && <span className="tabular-nums">{t("connections.health.ping", { ms: ping.ping_ms })}</span>}
-                  {ping.category && (
-                    <Badge tone={healthTone(ping.category)}>{healthCategoryLabel(t, ping.category)}</Badge>
+                      <Ellipsis size={15} aria-hidden="true" />
+                    </button>
                   )}
-                  {ping.checked_at && <span className="text-muted">· {dateFmt.format(new Date(ping.checked_at))}</span>}
+                >
+                  {(close) => (
+                    <div className="flex flex-col">
+                      <MenuButton
+                        icon={<Activity size={14} aria-hidden="true" />}
+                        disabled={working}
+                        onClick={() => {
+                          close();
+                          void go("test", () => api.connectionsTest(id));
+                        }}
+                      >
+                        {t("connections.test")}
+                      </MenuButton>
+                      <MenuButton
+                        icon={<RefreshCw size={14} aria-hidden="true" />}
+                        disabled={working}
+                        onClick={() => {
+                          close();
+                          void go("refresh", () => api.connectionsRefresh(id));
+                        }}
+                      >
+                        {t("connections.sync")}
+                      </MenuButton>
+                      <Link
+                        href={`/permissions?connection=${encodeURIComponent(id)}`}
+                        role="menuitem"
+                        onClick={close}
+                        className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition hover:bg-bg/60"
+                      >
+                        <KeyRound size={14} aria-hidden="true" /> {t("connections.permissions")}
+                      </Link>
+                      <MenuButton
+                        danger
+                        icon={<Unplug size={14} aria-hidden="true" />}
+                        disabled={working}
+                        onClick={() => {
+                          close();
+                          void go("disconnect", () => api.connectionsDisconnect(id));
+                        }}
+                      >
+                        {t("connections.disconnect")}
+                      </MenuButton>
+                    </div>
+                  )}
+                </Dropdown>
+              )}
+            </div>
+          </div>
+
+          {hasRecord && (
+            <dl className="mt-3 space-y-1.5 text-xs">
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-muted">{t("connections.capabilities")}:</dt>
+                <dd className="flex flex-wrap gap-1">
+                  {conn.capabilities.length === 0 ? (
+                    <span className="text-muted">{t("connections.noCapabilities")}</span>
+                  ) : (
+                    conn.capabilities.map((cap) => (
+                      <Badge key={cap} tone="neutral">
+                        {prettyCapability(cap)}
+                      </Badge>
+                    ))
+                  )}
                 </dd>
               </div>
-            )}
-            {conn.expires_at && (
               <div className="flex gap-x-2">
-                <dt className="text-muted">{t("connections.expiresAt")}:</dt>
-                <dd className="text-fg">{dateFmt.format(new Date(conn.expires_at))}</dd>
+                <dt className="text-muted">{t("connections.lastVerified")}:</dt>
+                <dd className="text-fg">{verifiedLabel}</dd>
               </div>
-            )}
-            {conn.last_error && (
-              <div className="flex gap-x-2">
-                <dt className="text-muted">{t("connections.failureReason")}:</dt>
-                <dd className="text-danger">{conn.last_error}</dd>
-              </div>
-            )}
-          </dl>
-        )}
+              {ping && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="connection-health">
+                  <dt className="text-muted">{t("connections.health.label")}:</dt>
+                  <dd className="flex flex-wrap items-center gap-1.5 text-fg">
+                    {ping.ping_ms != null && <span className="tabular-nums">{t("connections.health.ping", { ms: ping.ping_ms })}</span>}
+                    {ping.category && (
+                      <Badge tone={healthTone(ping.category)}>{healthCategoryLabel(t, ping.category)}</Badge>
+                    )}
+                    {ping.checked_at && <span className="text-muted">· {dateFmt.format(new Date(ping.checked_at))}</span>}
+                  </dd>
+                </div>
+              )}
+              {conn.expires_at && (
+                <div className="flex gap-x-2">
+                  <dt className="text-muted">{t("connections.expiresAt")}:</dt>
+                  <dd className="text-fg">{dateFmt.format(new Date(conn.expires_at))}</dd>
+                </div>
+              )}
+              {conn.last_error && (
+                <div className="flex gap-x-2">
+                  <dt className="text-muted">{t("connections.failureReason")}:</dt>
+                  <dd className="text-danger">{conn.last_error}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      </div>
 
-        <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-auto space-y-2 border-t border-border/60 pt-3">
+        <div className="flex min-h-[2rem] flex-wrap items-center gap-2">
           {leftoverMock && id && (
             <button
               type="button"
@@ -432,7 +527,7 @@ function ConnectionCard({
           {canConnect && conn.live_connect_available && (
             <button
               type="button"
-              className="vl-btn-ghost !py-1.5 !text-xs"
+              className="vl-btn-primary !py-1.5 !text-xs"
               disabled={working}
               onClick={() => go("connect-live", () => api.connectionsConnect(key, { mode: "live" }))}
             >
@@ -443,14 +538,29 @@ function ConnectionCard({
                   : t("connections.connect")}
             </button>
           )}
-          {canConnect && !conn.live_connect_available && (
-            <p className="w-full rounded-lg border border-amber/30 bg-amber/5 px-3 py-2 text-xs text-amber" role="status">
-              {(conn.missing_credentials?.length ?? 0) > 0
-                ? t("connections.setupCredentials", {
-                    provider: conn.name,
-                    names: (conn.missing_credentials ?? []).join(", "),
-                  })
-                : t("connections.setupAdapterPending", { provider: conn.name })}
+          {needsConfigure && (
+            <button
+              type="button"
+              className="vl-btn-primary !py-1.5 !text-xs"
+              disabled={working || credBusy}
+              onClick={openConfigure}
+            >
+              {t("connections.configure")}
+            </button>
+          )}
+          {canConnect && conn.live_connect_available && credFields.length > 0 && (
+            <button
+              type="button"
+              className="vl-btn-ghost !py-1.5 !text-xs"
+              disabled={working || credBusy}
+              onClick={openConfigure}
+            >
+              {t("connections.configure")}
+            </button>
+          )}
+          {canConnect && !conn.live_connect_available && !oauthOneClick && credFields.length === 0 && (
+            <p className="text-xs text-amber" role="status">
+              {t("connections.setupAdapterPending", { provider: conn.name })}
             </p>
           )}
           {profileUrl && (
@@ -466,12 +576,19 @@ function ConnectionCard({
             </a>
           )}
         </div>
-
+        {needsConfigure && (
+          <p className="text-xs text-muted" role="status">
+            {t("connections.setupCredentials", {
+              provider: conn.name,
+              names: missingCredentialNames(conn).join(", "),
+            })}
+          </p>
+        )}
         <div aria-live="polite">
           {notice && (
             <p
               className={
-                "mt-3 text-xs " +
+                "text-xs " +
                 (notice.tone === "ok" ? "text-muted" : notice.tone === "warn" ? "text-amber" : "text-danger")
               }
               role={notice.tone === "error" ? "alert" : undefined}
@@ -482,6 +599,32 @@ function ConnectionCard({
         </div>
       </div>
     </Card>
+
+      <ConfigureCredentialsModal
+        open={configureOpen}
+        providerName={conn.name}
+        fields={credFields}
+        busy={credBusy}
+        error={credError}
+        onClose={() => setConfigureOpen(false)}
+        onSave={async (fields) => {
+          setCredBusy(true);
+          setCredError(null);
+          try {
+            const res = await api.connectionsSaveCredentials(key, fields);
+            setConfigureOpen(false);
+            await onAfter();
+            if (res.live_connect_available) {
+              await go("connect-live", () => api.connectionsConnect(key, { mode: "live" }));
+            }
+          } catch (err) {
+            setCredError(err instanceof ApiError ? err.message : t("connections.requestFailed"));
+          } finally {
+            setCredBusy(false);
+          }
+        }}
+      />
+    </>
   );
 }
 

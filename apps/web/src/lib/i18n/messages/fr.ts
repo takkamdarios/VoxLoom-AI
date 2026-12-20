@@ -391,7 +391,7 @@ export const fr: MessageTree = {
   connections: {
     title: "Connexions",
     subtitle:
-      "Fournisseurs sociaux, IA, média et notifications. Connectez-les lorsque les apps officielles et les identifiants sont prêts — déconnecté est l’état honnête par défaut.",
+      "Connexion en un clic pour les réseaux sociaux. Collez une clé API seulement pour les outils qui en ont besoin (OpenAI, Telegram, etc.).",
     loading: "Chargement des connexions",
     group: {
       social: "Réseaux sociaux",
@@ -423,9 +423,26 @@ export const fr: MessageTree = {
     connect: "Connecter",
     reconnect: "Reconnecter",
     setupCredentials:
-      "{provider} n’est pas prêt à se connecter. Ajoutez ces variables d’environnement serveur (ne collez jamais de secrets dans le chat) : {names}. OAuth exige encore une app développeur approuvée.",
+      "Cliquez sur Ajouter une clé pour {provider} (stockée chiffrée pour cet espace).",
     setupAdapterPending:
-      "{provider} attend des identifiants serveur. Chaque fournisseur du catalogue a un adaptateur live ; Connecter apparaît dès que les variables d’environnement requises sont définies.",
+      "{provider} : la connexion live n’est pas encore disponible.",
+    platformNotReady:
+      "Bientôt",
+    platformSectionPending:
+      "La connexion sociale nécessite d’activer une fois les apps plateforme de l’espace. Ensuite, les créateurs n’auront qu’à cliquer sur Connecter — aucune clé développeur.",
+    platformSetupCta: "Activer la connexion sociale",
+    platformSetupTitle: "Activer la connexion sociale",
+    platformSetupHelp:
+      "Collez une fois les identifiants des apps développeur TikTok / Meta / Google pour cet espace. Les influenceurs ne voient jamais ces champs — ils cliquent seulement sur Connecter.",
+    platformSetupProviderHint: "Identifiants pour {provider} (chiffrés pour cet espace).",
+    platformSetupSave: "Enregistrer et débloquer Connecter",
+    platformSetupSaved: "{provider} débloqué. Les créateurs peuvent se connecter.",
+    configure: "Ajouter une clé",
+    configureTitle: "Ajouter une clé {provider}",
+    configureHelp:
+      "Collez votre clé API ici. Elle est chiffrée pour cet espace et ne sera plus réaffichée.",
+    saveCredentials: "Enregistrer et continuer",
+    cancel: "Annuler",
     oauthSuccess: "{provider} connecté avec succès.",
     oauthDenied: "Autorisation {provider} annulée ou refusée.{reason}",
     oauthError: "Échec de l’autorisation {provider}.{reason}",

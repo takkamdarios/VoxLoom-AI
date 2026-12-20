@@ -76,29 +76,29 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
     # Social
     ProviderSpec("tiktok", "TikTok", "social", ("analytics_read", "comments_read"),
                  ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"),
-                 "Read-only analytics first. Requires an approved TikTok developer app."),
+                 "One-click Connect with your TikTok account."),
     ProviderSpec("instagram", "Instagram", "social", ("insights_read", "comments_read"),
-                 ("META_APP_ID", "META_APP_SECRET"), "Requires Meta app review."),
+                 ("INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"), "One-click Connect with your Instagram account."),
     ProviderSpec("facebook", "Facebook", "social", ("page_insights_read", "comments_read"),
-                 ("META_APP_ID", "META_APP_SECRET"), "Requires Meta app review."),
+                 ("META_APP_ID", "META_APP_SECRET"), "One-click Connect with your Facebook Page."),
     ProviderSpec("youtube", "YouTube", "social", ("analytics_read", "comments_read"),
-                 ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"), "Requires Google OAuth verification."),
+                 ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"), "One-click Connect with your YouTube channel."),
     # Intelligence
     ProviderSpec("openai", "OpenAI", "intelligence", ("text_generation", "embeddings"),
-                 ("OPENAI_API_KEY",), "Paid API key required."),
+                 ("OPENAI_API_KEY",), "Paste your OpenAI API key."),
     ProviderSpec("chatgpt", "ChatGPT", "intelligence", ("assistant_chat",),
-                 ("CHATGPT_CLIENT_ID", "CHATGPT_CLIENT_SECRET"), "Account-level integration."),
+                 ("CHATGPT_CLIENT_ID", "CHATGPT_CLIENT_SECRET"), "ChatGPT partner access (when available)."),
     ProviderSpec("local_ai", "Local AI", "intelligence", ("text_generation",),
-                 ("LOCAL_AI_BASE_URL",), "Self-hosted model endpoint."),
+                 ("LOCAL_AI_BASE_URL",), "Point at your self-hosted model."),
     # Media
-    ProviderSpec("runway", "Runway", "media", ("video_generation",), ("RUNWAY_API_KEY",), "Paid API key required."),
-    ProviderSpec("ffmpeg", "FFmpeg", "media", ("transcode", "clip"), ("FFMPEG_PATH",), "Local binary."),
+    ProviderSpec("runway", "Runway", "media", ("video_generation",), ("RUNWAY_API_KEY",), "Paste your Runway API key."),
+    ProviderSpec("ffmpeg", "FFmpeg", "media", ("transcode", "clip"), ("FFMPEG_PATH",), "Local FFmpeg binary on the server."),
     # Notifications
     ProviderSpec("whatsapp", "WhatsApp", "notifications", ("message_send",),
-                 ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"), "WhatsApp Business sender required."),
+                 ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"), "WhatsApp Business sender."),
     ProviderSpec("email", "Email", "notifications", ("message_send",),
-                 ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"), "SMTP credentials required."),
-    ProviderSpec("in_app", "In-app", "notifications", ("message_send",), (), "In-app delivery uses the Alerts center once events are emitted."),
+                 ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"), "SMTP for outbound email."),
+    ProviderSpec("in_app", "In-app", "notifications", ("message_send",), (), "Delivered in Alerts when events fire."),
 )
 
 PROVIDER_INDEX: dict[str, ProviderSpec] = {p.key: p for p in PROVIDERS}

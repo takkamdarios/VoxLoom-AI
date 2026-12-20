@@ -6,6 +6,7 @@ from app.models.conversation import Conversation, ConversationSequence, Message
 from app.models.metrics import MetricObservation
 from app.models.oauth import ConnectionSecret, OAuthState
 from app.models.permission import AgentActionPermission, PermissionAudit
+from app.models.provider_credential import WorkspaceProviderCredential
 from app.models.user import Membership, SessionToken, User, Workspace
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "ProviderKey",
     "ConnectionSecret",
     "OAuthState",
+    "WorkspaceProviderCredential",
     "AgentActionPermission",
     "PermissionAudit",
     "Alert",

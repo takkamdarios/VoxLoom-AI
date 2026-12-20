@@ -165,6 +165,12 @@ export interface Connection {
   live_adapter_ready?: boolean;
   /** True when Connect can succeed now (adapter + credentials). */
   live_connect_available?: boolean;
+  /** True when workspace UI (or env) has the app/API credentials needed to Connect. */
+  credentials_configured?: boolean;
+  /** Form fields for Configure — labels only, never secret values. Empty for social OAuth. */
+  credential_fields?: CredentialField[];
+  /** Owner/admin Platform apps fields (names only). Influencer UI ignores these. */
+  platform_oauth_fields?: CredentialField[];
   profile_url?: string | null;
   granted_scopes?: string[];
   /** Optional free-form provider metadata; only used for allowlisted external profile links. */
@@ -174,6 +180,22 @@ export interface Connection {
 }
 
 export type HealthCategory = "ok" | "auth_failure" | "timeout" | "rate_limit" | "network" | "stale";
+
+export interface CredentialField {
+  key: string;
+  label: string;
+  secret: boolean;
+  placeholder?: string;
+}
+
+export interface ProviderCredentialsResult {
+  ok: boolean;
+  provider_key: string;
+  configured_keys: string[];
+  missing_credentials: string[];
+  live_connect_available: boolean;
+  message: string;
+}
 
 export interface ConnectionAction {
   ok: boolean;

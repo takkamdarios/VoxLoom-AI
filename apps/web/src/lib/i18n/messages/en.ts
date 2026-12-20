@@ -388,7 +388,7 @@ export const en = {
   connections: {
     title: "Connections",
     subtitle:
-      "Social, AI, media, and notification providers. Connect when official apps and credentials are ready — disconnected until then is the honest default.",
+      "One-click Connect for social accounts. Paste an API key only for tools that need one (OpenAI, Telegram, etc.).",
     loading: "Loading connections",
     group: {
       social: "Social",
@@ -420,9 +420,26 @@ export const en = {
     connect: "Connect",
     reconnect: "Reconnect",
     setupCredentials:
-      "{provider} is not ready to connect. Add these server env vars (never paste secrets into chat): {names}. OAuth still needs an approved developer app.",
+      "Click Configure to add your {provider} key (stored encrypted for this workspace).",
     setupAdapterPending:
-      "{provider} is waiting on server credentials. Every catalog provider has a live adapter; Connect appears once the required env vars are set.",
+      "{provider}: live Connect is not available yet.",
+    platformNotReady:
+      "Coming soon",
+    platformSectionPending:
+      "Social Connect needs the workspace platform apps enabled once. After that, creators only click Connect and sign in — no developer keys.",
+    platformSetupCta: "Enable social Connect",
+    platformSetupTitle: "Enable social Connect",
+    platformSetupHelp:
+      "Paste your TikTok / Meta / Google developer app credentials once for this workspace. Influencers never see these fields — they only click Connect.",
+    platformSetupProviderHint: "Credentials for {provider} (encrypted for this workspace).",
+    platformSetupSave: "Save & unlock Connect",
+    platformSetupSaved: "{provider} unlocked. Creators can Connect now.",
+    configure: "Add key",
+    configureTitle: "Add {provider} key",
+    configureHelp:
+      "Paste your API key here. It’s encrypted for this workspace and never shown again.",
+    saveCredentials: "Save & continue",
+    cancel: "Cancel",
     oauthSuccess: "{provider} connected successfully.",
     oauthDenied: "{provider} authorization was cancelled or denied.{reason}",
     oauthError: "{provider} authorization failed.{reason}",

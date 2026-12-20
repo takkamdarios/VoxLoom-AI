@@ -18,8 +18,10 @@ HTTP_TIMEOUT = httpx.Timeout(15.0, connect=8.0)
 
 
 def _env(*names: str) -> str:
+    from app.services.provider_creds import get_cred
+
     for name in names:
-        value = (os.environ.get(name) or "").strip()
+        value = get_cred(name)
         if value:
             return value
     return ""

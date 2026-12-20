@@ -15,7 +15,7 @@ def pkce_mode_for(provider_key: str) -> PkceMode:
         return "b64url_s256"
     if provider_key == "tiktok":
         return "hex_s256"
-    return "none"  # Meta web server flow
+    return "none"  # Meta / Instagram web server flows
 
 
 def build_authorize_url(
@@ -25,7 +25,11 @@ def build_authorize_url(
         return live_tiktok.build_authorize_url(
             redirect_uri=redirect_uri, state=state, code_challenge=code_challenge, scopes=scopes
         )
-    if provider_key in {"instagram", "facebook"}:
+    if provider_key == "instagram":
+        return live_meta.build_instagram_authorize_url(
+            redirect_uri=redirect_uri, state=state, scopes=scopes or live_meta.INSTAGRAM_SCOPES
+        )
+    if provider_key == "facebook":
         return live_meta.build_authorize_url(
             redirect_uri=redirect_uri, state=state, scopes=scopes, code_challenge=code_challenge
         )
@@ -41,7 +45,9 @@ def exchange_code(
 ) -> dict[str, Any]:
     if provider_key == "tiktok":
         return live_tiktok.exchange_code(code=code, redirect_uri=redirect_uri, code_verifier=code_verifier)
-    if provider_key in {"instagram", "facebook"}:
+    if provider_key == "instagram":
+        return live_meta.exchange_instagram_code(code=code, redirect_uri=redirect_uri)
+    if provider_key == "facebook":
         return live_meta.exchange_code(code=code, redirect_uri=redirect_uri, code_verifier=code_verifier)
     if provider_key == "youtube":
         return live_youtube.exchange_code(code=code, redirect_uri=redirect_uri, code_verifier=code_verifier)
@@ -63,7 +69,9 @@ def fetch_identity(provider_key: str, access_token: str) -> dict[str, Any]:
 def refresh_token(provider_key: str, secret: dict[str, Any]) -> dict[str, Any]:
     if provider_key == "tiktok":
         return live_tiktok.refresh_access_token(secret["refresh_token"])
-    if provider_key in {"instagram", "facebook"}:
+    if provider_key == "instagram":
+        return live_meta.refresh_instagram_token(secret["access_token"])
+    if provider_key == "facebook":
         return live_meta.refresh_access_token(secret["access_token"])
     if provider_key == "youtube":
         return live_youtube.refresh_access_token(secret["refresh_token"])
@@ -73,8 +81,11 @@ def refresh_token(provider_key: str, secret: dict[str, Any]) -> dict[str, Any]:
 def revoke_token(provider_key: str, token: str) -> None:
     if provider_key == "tiktok":
         live_tiktok.revoke_token(token)
-    elif provider_key in {"instagram", "facebook"}:
+    elif provider_key == "facebook":
         live_meta.revoke_token(token)
+    elif provider_key == "instagram":
+        # Instagram Login has no dedicated revoke; best-effort no-op (token expires / user disconnects in IG).
+        return
     elif provider_key == "youtube":
         live_youtube.revoke_token(token)
 

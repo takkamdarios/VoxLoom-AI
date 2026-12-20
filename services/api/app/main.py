@@ -1,9 +1,16 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+
+# Load services/api/.env into os.environ so provider adapters (TIKTOK_*, META_*, …) see values.
+# Does not override variables already set in the process environment.
+_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(_ENV_FILE, override=False)
 
 from app.config import get_settings
 from app.routers import agents, alerts, auth, brand, connections, metrics, permissions, war_room, workspaces
